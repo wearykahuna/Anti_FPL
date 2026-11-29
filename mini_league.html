@@ -49,19 +49,36 @@
     .gwstats-pill .gw-part{color:var(--text)}
     .gwstats-pill .stats-part{color:var(--accent)}
 
-    .search-bar{max-width:900px;margin:0 auto 14px}
-    .search-input{width:100%;max-width:260px;display:block;font-family:var(--font);
+    .search-bar{max-width:900px;margin:0 auto 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .search-input{width:100%;max-width:260px;flex-shrink:0;font-family:var(--font);
                   font-size:0.82rem;padding:9px 12px;
                   border:1px solid var(--border);border-radius:8px;color:var(--text);
                   background:#fff;outline:none;transition:border-color 0.15s}
     .search-input:focus{border-color:var(--accent)}
+    .search-note{font-style:italic;font-size:0.76rem;color:var(--muted)}
 
     .table-wrap{max-width:900px;margin:0 auto;overflow-x:auto}
-    /* auto (not 100%): with width:100% the table was forced to fill the full
-       900px even when its columns' natural content needed less, and ALL of
-       that slack landed in the Team cell (the only "loose" column) — showing
-       up as a big gap between the team block and the GW Score column. */
-    table{width:auto;border-collapse:collapse;font-size:0.85rem}
+    /* Fixed layout, EVERY column pinned to an explicit width below —
+       including Team now. width:auto (not a forced 900px): with the table
+       pinned to 900px but Team left unset, Team absorbed all the leftover
+       space up to 900px regardless of how little its actual content needed
+       — a big visible gap before GW Score. Pinning Team too means the
+       table's rendered width is just the sum of these fixed numbers (sits
+       left-aligned, narrower than the 900px cap, rather than stretched to
+       fill it) — scores sit right after the team block with no gap, and
+       since every number here is identical in index.html and
+       mini_league.html, the two pages are still byte-for-byte the same
+       width. On mobile, .table-wrap's overflow-x:auto still lets this
+       scroll sideways rather than squeezing every column to illegibility. */
+    table{table-layout:fixed;width:auto;border-collapse:collapse;font-size:0.85rem}
+    thead th:nth-child(1){width:40px}   /* # */
+    thead th:nth-child(2){width:230px}  /* Team */
+    thead th:nth-child(3){width:72px}   /* GW Score */
+    thead th:nth-child(4){width:64px}   /* Total */
+    thead th:nth-child(5){width:64px}   /* To Play */
+    thead th:nth-child(6){width:56px}   /* Transfers */
+    thead th:nth-child(7){width:72px}   /* Squad Value */
+    thead th:nth-child(8){width:100px}  /* See team / GW History, stacked */
     /* Headers match the (black) value colour below them — only the sort
        accent and the hover state read as distinct from a plain value now. */
     thead th{text-align:left;padding:10px 14px;font-size:0.68rem;font-weight:600;letter-spacing:0.08em;
@@ -71,8 +88,11 @@
        label wrap onto two lines instead of forcing the column wide enough for
        a long label on one line — that was the main thing pushing the table
        into needing a horizontal scrollbar. */
-    th.tight,td.tight{padding-left:8px;padding-right:8px}
-    th.tight{white-space:normal;line-height:1.15;vertical-align:bottom}
+    /* Both header AND value share this now — a narrow fixed-width column
+       (e.g. "9 to play") needs to be able to wrap onto a second line just
+       as much as a long header label does, not just the header. */
+    th.tight,td.tight{padding-left:8px;padding-right:8px;white-space:normal;line-height:1.15}
+    th.tight{vertical-align:bottom}
     thead th[data-key]{cursor:pointer;user-select:none}
     thead th[data-key].sorted{color:var(--accent)}
     tbody tr.team-row{border-bottom:1px solid var(--border);cursor:pointer;transition:background 0.15s}
@@ -85,8 +105,11 @@
     .pos{font-family:var(--mono);font-size:0.75rem;color:var(--muted);width:32px}
     .pos.top3{color:var(--good);font-weight:700}
 
-    .team-name{font-weight:600;font-size:0.88rem}
-    .manager-name{font-size:0.72rem;color:var(--muted);margin-top:2px}
+    /* Team column is now a tight fixed width (closing the gap to the score
+       columns) — a long name needs to be able to wrap rather than overflow
+       the cell, so these override the general td{white-space:nowrap}. */
+    .team-name{font-weight:600;font-size:0.88rem;white-space:normal}
+    .manager-name{font-size:0.72rem;color:var(--muted);margin-top:2px;white-space:normal}
 
     /* Grid, not flex-wrap: flex-wrap let a row overhang to 5/6/7 pips
        depending on available width — grid with a fixed 4 columns always
@@ -164,16 +187,19 @@
     .to-play-cell{color:var(--muted)}
     .to-play-cell.has-some{color:var(--warn);font-weight:700}
 
-    .see-players-btn{font-family:var(--font);font-size:0.6rem;font-weight:600;color:var(--accent);
-               background:rgba(214,40,40,0.08);border:1px solid rgba(214,40,40,0.25);border-radius:6px;
-               padding:4px 6px;cursor:pointer;white-space:nowrap;flex-shrink:0;line-height:1.2;
-               text-align:center;transition:background 0.15s}
+    /* See team / GW History now stack in the same (last) column, so they
+       share one base class — identical font/padding/shape — and the cell
+       itself is a flex column with the default align-items:stretch, which
+       makes both buttons exactly the same width regardless of their text
+       length, rather than hardcoding a width on each. */
+    .team-actions-cell{display:flex;flex-direction:column;gap:4px}
+    .team-action-btn{font-family:var(--font);font-size:0.62rem;font-weight:600;
+               border-radius:6px;padding:4px 6px;cursor:pointer;white-space:nowrap;
+               text-align:center;text-decoration:none;display:block;transition:background 0.15s}
+    .see-players-btn{color:var(--accent);background:rgba(214,40,40,0.08);
+               border:1px solid rgba(214,40,40,0.25)}
     .see-players-btn:hover{background:rgba(214,40,40,0.16)}
-
-    .gw-history-btn{font-family:var(--font);font-size:0.62rem;font-weight:600;color:var(--muted);
-               background:#f0f0f0;border:1px solid var(--border);border-radius:6px;
-               padding:4px 8px;cursor:pointer;white-space:nowrap;text-decoration:none;
-               display:inline-block;margin-right:8px;transition:background 0.15s}
+    .gw-history-btn{color:var(--muted);background:#f0f0f0;border:1px solid var(--border)}
     .gw-history-btn:hover{background:#e6e6e6;color:var(--text)}
 
     .gw-picker{display:flex;align-items:center;justify-content:flex-end;gap:6px;
@@ -301,6 +327,7 @@
 
 <div class="search-bar">
   <input type="text" id="team-search" class="search-input" placeholder="Search team, manager, or player...">
+  <span class="search-note">Click anywhere on a team's row to expand and see their team.</span>
 </div>
 
 <div class="table-wrap">
@@ -315,7 +342,7 @@
         <th class="r tight" data-key="toplay" id="toplay-header">To Play</th>
         <th class="r tight" data-key="transfers" title="Transfers made since the previous gameweek">Transfers</th>
         <th class="r tight" data-key="value" title="Selling value of the 15-man squad">Squad Value</th>
-        <th></th>
+        <th class="tight"></th>
       </tr>
     </thead>
     <tbody id="tbody"></tbody>
@@ -967,20 +994,15 @@
       tr.innerHTML = `
         <td class="pos ${pos <= 3 ? 'top3' : ''}">${posTied ? '=' : ''}${pos}${moveStr}</td>
         <td>
-          <div style="display:flex;align-items:center;gap:10px">
-            <button type="button" class="see-players-btn">See<br>team</button>
-            <div>
-              <div class="team-name">
-                <a href="https://fantasy.premierleague.com/entry/${s.team_id}/event/${gw}"
-                   target="_blank" rel="noopener"
-                   style="color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)"
-                   onclick="event.stopPropagation()">${info.team_name || s.team_id}</a>
-                ${badgeHtml ? `<span style="font-size:0.7rem;margin-left:4px">${badgeHtml}</span>` : ''}
-              </div>
-              <div class="manager-name">${info.manager || ''}</div>
-              ${chipsHtml}
-            </div>
+          <div class="team-name">
+            <a href="https://fantasy.premierleague.com/entry/${s.team_id}/event/${gw}"
+               target="_blank" rel="noopener"
+               style="color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)"
+               onclick="event.stopPropagation()">${info.team_name || s.team_id}</a>
+            ${badgeHtml ? `<span style="font-size:0.7rem;margin-left:4px">${badgeHtml}</span>` : ''}
           </div>
+          <div class="manager-name">${info.manager || ''}</div>
+          ${chipsHtml}
         </td>
         <td class="r tight">
           <div class="gw-pts">${displayProv}</div>
@@ -990,8 +1012,9 @@
         <td class="r tight">${toPlayHtml}</td>
         <td class="r tight">${s.transfers_gw ?? '—'}</td>
         <td class="r tight">${s.team_value != null ? `£${(s.team_value / 10).toFixed(1)}m` : '—'}</td>
-        <td style="text-align:right">
-          <a href="team_history.html?team_id=${s.team_id}" class="gw-history-btn" onclick="event.stopPropagation()">GW History</a>
+        <td class="tight team-actions-cell">
+          <button type="button" class="team-action-btn see-players-btn">See team</button>
+          <a href="team_history.html?team_id=${s.team_id}" class="team-action-btn gw-history-btn" onclick="event.stopPropagation()">GW History</a>
         </td>
       `;
       tr.addEventListener('click', () => toggleExpand(s.team_id));
