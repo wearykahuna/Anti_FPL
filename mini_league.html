@@ -81,10 +81,14 @@
     .team-name{font-weight:600;font-size:0.88rem}
     .manager-name{font-size:0.72rem;color:var(--muted);margin-top:2px}
 
-    .chips-row{display:flex;gap:3px;margin-top:4px;flex-wrap:wrap}
-    .chip-pill{display:inline-flex;align-items:center;justify-content:center;min-width:22px;
+    .chips-row{display:flex;gap:5px;margin-top:4px;flex-wrap:wrap}
+    .chip-pill-wrap{display:inline-flex;flex-direction:column;align-items:center;gap:1px}
+    .chip-pill{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:22px;
                padding:1px 4px;font-size:0.55rem;font-weight:700;letter-spacing:0.05em;
                border-radius:3px;line-height:1.5;border:1px solid transparent}
+    /* GW the chip was used in, directly under its own pip — replaces the old
+       separate "WC · GW1" summary line below the whole chips row. */
+    .chip-pill-gw{font-family:var(--mono);font-size:0.52rem;color:var(--muted);line-height:1}
     /* ── Chip colour system ───────────────────────────────────────────────
        One source of truth: WC purple / FH amber / BB cyan / TC red, matching
        the dashboards' --chip-* vars. Each has a pastel background and a
@@ -99,8 +103,13 @@
 
     .chip-avail{background:var(--chip-soft);color:var(--chip-ink);border-color:#e3e3e3;
                 border-color:color-mix(in srgb, var(--chip-solid) 28%, transparent)}
-    /* Spent chips drain to grey so what's gone reads at a glance. */
+    /* Spent chips drain to grey so what's gone reads at a glance, plus an
+       explicit cross overlay so "used" doesn't rely on colour alone. */
     .chip-used{background:#ececec;color:#aaa;border-color:#ddd}
+    .chip-used::after{content:'';position:absolute;inset:0;pointer-events:none;
+               background:
+                 linear-gradient(to top right, transparent calc(50% - 0.5px), rgba(136,136,136,0.65) 50%, transparent calc(50% + 0.5px)),
+                 linear-gradient(to top left,  transparent calc(50% - 0.5px), rgba(136,136,136,0.65) 50%, transparent calc(50% + 0.5px))}
     .chip-live{background:var(--chip-solid);color:#fff;border-color:var(--chip-solid);
                animation:chip-pulse 1.4s ease-in-out infinite}
 
@@ -121,9 +130,6 @@
 
     .badge-provisional{display:inline-block;animation:badge-flash 1.8s ease-in-out infinite}
     @keyframes badge-flash{0%,100%{opacity:0.25}50%{opacity:0.7}}
-
-    .chips-used-gws{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
-    .chip-used-gw{font-family:var(--mono);font-size:0.6rem;color:var(--muted)}
 
     .gw-pts{font-family:var(--mono);font-weight:700;font-size:1rem}
     .total-pts{font-family:var(--mono);font-size:0.88rem}
@@ -280,13 +286,13 @@
       <tr>
         <th data-key="rank">#</th>
         <th data-key="team">Team</th>
-        <th class="r tight" data-key="value" title="Selling value of the 15-man squad">Squad Value</th>
-        <th class="r tight" data-key="transfers" title="Transfers made since the previous gameweek">Transfers</th>
-        <th class="r tight" data-key="toplay">To Play</th>
+        <th class="r" data-key="total" id="total-header">Total</th>
         <th class="r tight" data-key="gw" id="gw-header">GW Pre-Pens</th>
         <th class="r tight pens-col" data-key="pens" id="pens-header">GW Penalty Pts</th>
         <th class="r tight" data-key="prov" id="prov-header">Provisional GW Score</th>
-        <th class="r" data-key="total" id="total-header">Total</th>
+        <th class="r tight" data-key="transfers" title="Transfers made since the previous gameweek">Transfers</th>
+        <th class="r tight" data-key="toplay">To Play</th>
+        <th class="r tight" data-key="value" title="Selling value of the 15-man squad">Squad Value</th>
         <th></th>
       </tr>
     </thead>
@@ -598,40 +604,38 @@
     }
   }
 
+  // Each used slot now carries its own GW directly underneath it (the pill
+  // is grey + crossed-out via CSS), so the separate "WC · GW1" summary line
+  // that used to sit below the pips is no longer needed.
   function buildChipsRow(usedChips, activeChip, currentGw) {
     const chipOrder = ['wildcard', 'freehit', 'bboost', '3xc'];
     const chipShort = { wildcard: 'WC', freehit: 'FH', bboost: 'BB', '3xc': 'TC' };
     // Per-chip colour class — see the chip colour system in the CSS above.
     const chipCls   = { wildcard: 'chip-wc', freehit: 'chip-fh', bboost: 'chip-bb', '3xc': 'chip-tc' };
-    const usedCount = {};
-    const activeThisGw = {};
-    usedChips.forEach(c => {
-      usedCount[c.chip] = (usedCount[c.chip] || 0) + 1;
-      if (c.gw === currentGw) activeThisGw[c.chip] = true;
-    });
+    // Each chip's uses, chronological, so slot i (1st/2nd use) maps to a
+    // specific GW rather than just a count.
+    const usesByName = {};
+    usedChips.forEach(c => (usesByName[c.chip] ||= []).push(c.gw));
+    Object.values(usesByName).forEach(arr => arr.sort((a, b) => a - b));
+
     const items = [];
     chipOrder.forEach(name => {
-      const used = usedCount[name] || 0;
-      const isActive = activeChip === name && activeThisGw[name];
+      const uses = usesByName[name] || [];
+      const isLiveNow = activeChip === name && uses.length && uses[uses.length - 1] === currentGw;
       for (let i = 1; i <= 2; i++) {
+        const usedGw = uses[i - 1];
         let cls;
-        if (i <= used && isActive && i === used) cls = 'chip-live';
-        else if (i <= used) cls = 'chip-used';
+        if (usedGw != null && isLiveNow && i === uses.length) cls = 'chip-live';
+        else if (usedGw != null) cls = 'chip-used';
         else cls = 'chip-avail';
-        items.push(`<span class="chip-pill ${chipCls[name]} ${cls}" title="${chipShort[name]}">${chipShort[name]}</span>`);
+        items.push(`
+          <div class="chip-pill-wrap">
+            <span class="chip-pill ${chipCls[name]} ${cls}" title="${chipShort[name]}">${chipShort[name]}</span>
+            ${usedGw != null ? `<span class="chip-pill-gw">GW${usedGw}</span>` : ''}
+          </div>`);
       }
     });
     return `<div class="chips-row">${items.join('')}</div>`;
-  }
-
-  // Small permanent "TC · GW1" style line under the chip pills for every chip already played
-  function buildChipsUsedGwsLine(usedChips) {
-    if (!usedChips.length) return '';
-    const chipShort = { wildcard: 'WC', freehit: 'FH', bboost: 'BB', '3xc': 'TC' };
-    const sorted = [...usedChips].sort((a, b) => a.gw - b.gw);
-    const items = sorted.map(c =>
-      `<span class="chip-used-gw">${chipShort[c.chip] || c.chip} · GW${c.gw}</span>`);
-    return `<div class="chips-used-gws">${items.join('')}</div>`;
   }
 
   // Count squad players whose fixture hasn't finished yet (upcoming, or live with 0 mins so far)
@@ -927,7 +931,6 @@
         : '';
 
       const chipsHtml   = buildChipsRow(chipsByTeam[s.team_id] || [], activeChip, gw);
-      const chipsGwHtml = buildChipsUsedGwsLine(chipsByTeam[s.team_id] || []);
       const badges      = window.weeklyBadges?.[s.team_id];
       const provBadges  = window.provisionalBadges?.[s.team_id];
       const confirmedBadgeHtml = badges
@@ -957,19 +960,18 @@
               </div>
               <div class="manager-name">${info.manager || ''}</div>
               ${chipsHtml}
-              ${chipsGwHtml}
             </div>
           </div>
         </td>
-        <td class="r tight">${s.team_value != null ? `£${(s.team_value / 10).toFixed(1)}m` : '—'}</td>
-        <td class="r tight">${s.transfers_gw ?? '—'}</td>
-        <td class="r tight">${toPlayHtml}</td>
+        <td class="r total-pts">${displayTot}</td>
         <td class="r tight"><div class="gw-pts">${s.fpl_raw_pts ?? '—'}</div></td>
         <td class="r tight">${hasPens
           ? `<span class="pen-tag">+${s.total_pens_gw}</span>`
           : '<span style="color:var(--muted)">—</span>'}</td>
         <td class="r tight"><div class="gw-pts prov-pts ${isLive && !isProvisional ? 'live-score' : ''}">${displayProv}</div></td>
-        <td class="r total-pts">${displayTot}</td>
+        <td class="r tight">${s.transfers_gw ?? '—'}</td>
+        <td class="r tight">${toPlayHtml}</td>
+        <td class="r tight">${s.team_value != null ? `£${(s.team_value / 10).toFixed(1)}m` : '—'}</td>
         <td style="text-align:right">
           <a href="team_history.html?team_id=${s.team_id}" class="gw-history-btn" onclick="event.stopPropagation()">GW History</a>
         </td>
