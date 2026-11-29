@@ -57,23 +57,30 @@
     .search-input:focus{border-color:var(--accent)}
 
     .table-wrap{max-width:900px;margin:0 auto;overflow-x:auto}
-    table{width:100%;border-collapse:collapse;font-size:0.85rem}
+    /* auto (not 100%): with width:100% the table was forced to fill the full
+       900px even when its columns' natural content needed less, and ALL of
+       that slack landed in the Team cell (the only "loose" column) — showing
+       up as a big gap between the team block and the GW Score column. */
+    table{width:auto;border-collapse:collapse;font-size:0.85rem}
+    /* Headers match the (black) value colour below them — only the sort
+       accent and the hover state read as distinct from a plain value now. */
     thead th{text-align:left;padding:10px 14px;font-size:0.68rem;font-weight:600;letter-spacing:0.08em;
-             color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap}
+             color:var(--text);border-bottom:1px solid var(--border);white-space:nowrap}
     thead th.r{text-align:right}
-    /* Narrower numeric columns (To Play .. Provisional Score): let the header
+    /* Narrower numeric columns (To Play .. GW Score): let the header
        label wrap onto two lines instead of forcing the column wide enough for
-       "Provisional Score" on one line — that single header was the main thing
-       pushing the table into needing a horizontal scrollbar. */
+       a long label on one line — that was the main thing pushing the table
+       into needing a horizontal scrollbar. */
     th.tight,td.tight{padding-left:8px;padding-right:8px}
     th.tight{white-space:normal;line-height:1.15;vertical-align:bottom}
     thead th[data-key]{cursor:pointer;user-select:none}
-    thead th[data-key]:hover{color:var(--text)}
     thead th[data-key].sorted{color:var(--accent)}
     tbody tr.team-row{border-bottom:1px solid var(--border);cursor:pointer;transition:background 0.15s}
     tbody tr.team-row:hover,tbody tr.team-row.expanded{background:var(--surface)}
     td{padding:12px 14px;vertical-align:middle;white-space:nowrap}
-    td.r{text-align:right;font-family:var(--mono)}
+    /* Single source of truth for every numeric value's font — GW Score,
+       Total, To Play, Transfers and Squad Value all read at the same size. */
+    td.r{text-align:right;font-family:var(--mono);font-size:0.88rem}
 
     .pos{font-family:var(--mono);font-size:0.75rem;color:var(--muted);width:32px}
     .pos.top3{color:var(--good);font-weight:700}
@@ -81,7 +88,10 @@
     .team-name{font-weight:600;font-size:0.88rem}
     .manager-name{font-size:0.72rem;color:var(--muted);margin-top:2px}
 
-    .chips-row{display:flex;gap:5px;margin-top:4px;flex-wrap:wrap}
+    /* Grid, not flex-wrap: flex-wrap let a row overhang to 5/6/7 pips
+       depending on available width — grid with a fixed 4 columns always
+       breaks cleanly into two even rows of 4 (WC/FH/BB/TC x2 each = 8). */
+    .chips-row{display:grid;grid-template-columns:repeat(4, max-content);gap:5px;margin-top:4px}
     .chip-pill-wrap{display:inline-flex;flex-direction:column;align-items:center;gap:1px}
     .chip-pill{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:22px;
                padding:1px 4px;font-size:0.55rem;font-weight:700;letter-spacing:0.05em;
@@ -131,19 +141,33 @@
     .badge-provisional{display:inline-block;animation:badge-flash 1.8s ease-in-out infinite}
     @keyframes badge-flash{0%,100%{opacity:0.25}50%{opacity:0.7}}
 
-    .gw-pts{font-family:var(--mono);font-weight:700;font-size:1rem}
-    .total-pts{font-family:var(--mono);font-size:0.88rem}
-    .pen-tag{font-size:0.68rem;color:var(--accent);font-family:var(--mono)}
-    /* Penalties column stays red in both live and settled states. */
-    thead th.pens-col{color:var(--accent)}
-    .live-score{color:var(--live)}
+    /* Font/size now come from td.r — only weight distinguishes these. */
+    .gw-pts{font-weight:700}
+    .total-pts{color:var(--accent);font-weight:700}
+    /* Penalty annotation sits underneath the GW Score itself (e.g. "28" over
+       "(+9 pen)") instead of its own column — stays red either way. */
+    .pen-inline{font-size:0.68rem;font-weight:600;color:var(--accent);font-family:var(--mono);margin-top:1px}
+    /* Total header: red and bold, matching its value — an ID selector so it
+       isn't fighting for priority with the (same red) .sorted accent. */
+    #total-header{color:var(--accent);font-weight:800}
+    /* Whole Total column gets a pale grey background — header and values
+       alike — so it reads as the "headline" column at a glance. The hot-seat
+       row's mustard !important tint still wins over this where the two
+       overlap — that's the more urgent highlight. */
+    .total-col{background:#f0f0f0}
+    @media (prefers-color-scheme:dark){
+      .total-col{background:rgba(255,255,255,0.08)}
+    }
+    /* To Play header picks up the same brown-gold as its "still to play" value. */
+    #toplay-header{color:var(--warn)}
 
-    .to-play-cell{font-family:var(--mono);font-size:0.82rem;color:var(--muted)}
+    .to-play-cell{color:var(--muted)}
     .to-play-cell.has-some{color:var(--warn);font-weight:700}
 
-    .see-players-btn{font-family:var(--font);font-size:0.68rem;font-weight:600;color:var(--accent);
+    .see-players-btn{font-family:var(--font);font-size:0.6rem;font-weight:600;color:var(--accent);
                background:rgba(214,40,40,0.08);border:1px solid rgba(214,40,40,0.25);border-radius:6px;
-               padding:4px 9px;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:background 0.15s}
+               padding:4px 6px;cursor:pointer;white-space:nowrap;flex-shrink:0;line-height:1.2;
+               text-align:center;transition:background 0.15s}
     .see-players-btn:hover{background:rgba(214,40,40,0.16)}
 
     .gw-history-btn{font-family:var(--font);font-size:0.62rem;font-weight:600;color:var(--muted);
@@ -286,12 +310,10 @@
       <tr>
         <th data-key="rank">#</th>
         <th data-key="team">Team</th>
-        <th class="r" data-key="total" id="total-header">Total</th>
-        <th class="r tight" data-key="gw" id="gw-header">GW Pre-Pens</th>
-        <th class="r tight pens-col" data-key="pens" id="pens-header">GW Penalty Pts</th>
-        <th class="r tight" data-key="prov" id="prov-header">Provisional GW Score</th>
+        <th class="r tight" data-key="gwscore" id="gw-score-header">GW Score</th>
+        <th class="r total-col" data-key="total" id="total-header">Total</th>
+        <th class="r tight" data-key="toplay" id="toplay-header">To Play</th>
         <th class="r tight" data-key="transfers" title="Transfers made since the previous gameweek">Transfers</th>
-        <th class="r tight" data-key="toplay">To Play</th>
         <th class="r tight" data-key="value" title="Selling value of the 15-man squad">Squad Value</th>
         <th></th>
       </tr>
@@ -719,14 +741,12 @@
         case 'team':   return (teamInfo[s.team_id]?.team_name || '').toLowerCase();
         case 'value':  return s.team_value ?? -1;
         case 'transfers': return s.transfers_gw ?? -1;
-        case 'gw':     return s.fpl_raw_pts ?? 0;
         case 'toplay': {
           const sel = selectionMap[s.team_id];
           const isBB = (sel?.active_chip || s.active_chip || '').toLowerCase() === 'bboost';
           return toPlayCount(isBB ? sel?.squad : sel?.squad?.slice(0, 11)) ?? -1;
         }
-        case 'pens':   return s.total_pens_gw ?? 0;
-        case 'prov':   return gwPtsOf(s);
+        case 'gwscore': return gwPtsOf(s);
         case 'rank':
         case 'total':
         default:       return totalOf(s);
@@ -804,36 +824,35 @@
     document.getElementById('gw-select')
       .addEventListener('change', e => setViewGw(parseInt(e.target.value, 10)));
 
-    // Three GW columns, each a fixed, unambiguous quantity — no live/finished
-    // branching needed on VALUE any more, only on wording. This replaced a
-    // single "GW" column that silently swapped between raw and anti-adjusted
-    // depending on state, which was the actual source of confusion.
-    const gwHead   = document.getElementById('gw-header');
-    const pensHead = document.getElementById('pens-header');
-    const provHead = document.getElementById('prov-header');
-    const totHead  = document.getElementById('total-header');
+    // GW Pre-Pens, GW Penalty Pts and Provisional GW Score used to be three
+    // separate columns; now it's one "GW Score" column — the score (pre-pens
+    // + any penalty), with the penalty itself annotated underneath in
+    // brackets when one applies, e.g. "28" over "(+9 pen)".
+    const gwScoreHead = document.getElementById('gw-score-header');
+    const totHead     = document.getElementById('total-header');
 
     const subNote = 'Auto-subs ARE included, applied progressively as each fixture finishes — '
                   + 'a blank starter only counts once the bench player who could replace them has played.';
 
-    gwHead.title = 'Raw FPL score for the gameweek — before any anti penalties. ' + subNote;
-
-    pensHead.title = isLive
-      ? 'Anti penalties confirmed SO FAR this GW. Bank and transfer-hit penalties '
-      + 'apply immediately; inactive-player and captain/vice penalties are only '
-      + 'added once the relevant fixtures have finished, so this can still rise.'
-      : 'Final anti penalties for the gameweek.';
+    const penNote = isLive
+      ? 'Anti penalties confirmed SO FAR this GW are shown in brackets underneath. Bank and '
+      + 'transfer-hit penalties apply immediately; inactive-player and captain/vice penalties are '
+      + 'only added once the relevant fixtures have finished, so this can still rise.'
+      : 'Final anti penalties for the gameweek, shown in brackets underneath where they apply.';
 
     // "Provisional" while the GW can still move, "GW Score" once nothing about
-    // it can change any more.
-    provHead.textContent = isLive ? 'Provisional GW Score' : 'GW Score';
-    provHead.title = 'GW Pre-Pens + GW Penalty Pts. ' + (isLive
-      ? 'Still LIVE — will keep changing as penalties confirm and players finish. '
-        + 'Rows marked ~ have all their fixtures done and are awaiting official confirmation from FPL.'
-      : 'Final for the gameweek.');
+    // it can change any more. Forced <br> (not just th.tight's white-space:
+    // normal) because with the table now at width:auto, the auto-layout
+    // algorithm will happily widen the column to fit "Provisional GW Score"
+    // on one line rather than wrap it on its own.
+    gwScoreHead.innerHTML = isLive ? 'Provisional<br>GW Score' : 'GW Score';
+    gwScoreHead.title = 'Raw FPL score for the gameweek, plus any anti penalty. ' + penNote + ' ' + subNote
+      + (isLive
+        ? ' Still LIVE — will keep changing as penalties confirm and players finish. Rows marked ~ '
+          + 'have all their fixtures done and are awaiting official confirmation from FPL.'
+        : ' Final for the gameweek.');
 
     totHead.textContent = 'Total';
-    totHead.style.color = '';        // inherit the default grey header colour
     totHead.title = isLive
       ? 'Running season total: previous total plus the Provisional GW Score on the left.'
       : 'Season anti total, penalties and auto-subs included.';
@@ -857,7 +876,7 @@
       ).join('');
       const band = document.createElement('tr');
       band.className = 'hot-seat-band';
-      band.innerHTML = `<td colspan="10"><div class="hot-seat-tape${reverse ? ' rev' : ''}">` +
+      band.innerHTML = `<td colspan="8"><div class="hot-seat-tape${reverse ? ' rev' : ''}">` +
                        `<div class="hot-seat-track">${once}${once}</div></div></td>`;
       return band;
     }
@@ -881,7 +900,7 @@
     }
 
     if (!displayRows.length) {
-      tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:28px">
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">
         No teams match${searchQuery ? ` "${searchQuery}"` : ' this filter'}.
       </td></tr>`;
     }
@@ -949,7 +968,7 @@
         <td class="pos ${pos <= 3 ? 'top3' : ''}">${posTied ? '=' : ''}${pos}${moveStr}</td>
         <td>
           <div style="display:flex;align-items:center;gap:10px">
-            <button type="button" class="see-players-btn">See team</button>
+            <button type="button" class="see-players-btn">See<br>team</button>
             <div>
               <div class="team-name">
                 <a href="https://fantasy.premierleague.com/entry/${s.team_id}/event/${gw}"
@@ -963,14 +982,13 @@
             </div>
           </div>
         </td>
-        <td class="r total-pts">${displayTot}</td>
-        <td class="r tight"><div class="gw-pts">${s.fpl_raw_pts ?? '—'}</div></td>
-        <td class="r tight">${hasPens
-          ? `<span class="pen-tag">+${s.total_pens_gw}</span>`
-          : '<span style="color:var(--muted)">—</span>'}</td>
-        <td class="r tight"><div class="gw-pts prov-pts ${isLive && !isProvisional ? 'live-score' : ''}">${displayProv}</div></td>
-        <td class="r tight">${s.transfers_gw ?? '—'}</td>
+        <td class="r tight">
+          <div class="gw-pts">${displayProv}</div>
+          ${hasPens ? `<div class="pen-inline">(+${s.total_pens_gw} pen)</div>` : ''}
+        </td>
+        <td class="r total-pts total-col">${displayTot}</td>
         <td class="r tight">${toPlayHtml}</td>
+        <td class="r tight">${s.transfers_gw ?? '—'}</td>
         <td class="r tight">${s.team_value != null ? `£${(s.team_value / 10).toFixed(1)}m` : '—'}</td>
         <td style="text-align:right">
           <a href="team_history.html?team_id=${s.team_id}" class="gw-history-btn" onclick="event.stopPropagation()">GW History</a>
@@ -1094,7 +1112,7 @@
       detailTr.className = 'detail-row';
       detailTr.style.display = isExpanded ? '' : 'none';
       detailTr.innerHTML = `
-        <td colspan="10">
+        <td colspan="8">
           <div class="detail-inner">
             ${detailItem('Prev Total', prevTot ?? '—', false, false, 'Season total going into this gameweek')}
             ${detailItem(penPrefix + 'Transfer Hits', s.hit_pts || 0, s.hit_pts > 0)}
