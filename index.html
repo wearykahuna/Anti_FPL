@@ -181,6 +181,8 @@
     .player-pos{font-family:var(--mono);font-size:0.7rem;color:var(--muted);text-align:center}
     .player-name{font-weight:500}
     .player-tag{display:inline-block;font-size:0.62rem;color:var(--warn);font-weight:700;margin-left:4px}
+    .player-tag-in{display:inline-block;font-size:0.6rem;color:#fff;font-weight:700;margin-left:4px;
+               background:var(--good);border-radius:3px;padding:0 4px;letter-spacing:0.04em}
     .player-club{display:inline-block;font-size:0.6rem;color:var(--muted);letter-spacing:0.05em;margin-left:4px}
     .player-mins,.player-pts,.player-anti,.player-cost{font-family:var(--mono);text-align:right;font-size:0.8rem}
     .player-mins{color:var(--muted)}
@@ -242,6 +244,8 @@
       <tr>
         <th data-key="rank">#</th>
         <th data-key="team">Team</th>
+        <th class="r tight" data-key="value" title="Selling value of the 15-man squad">Squad Value</th>
+        <th class="r tight" data-key="transfers" title="Transfers made since the previous gameweek">Transfers</th>
         <th class="r tight" data-key="toplay">To Play</th>
         <th class="r tight" data-key="gw" id="gw-header">GW Pre-Pens</th>
         <th class="r tight pens-col" data-key="pens" id="pens-header">GW Penalty Pts</th>
@@ -457,6 +461,14 @@
       const selections = await sbFetch('team_gw_selections',
         `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&team_id=in.(${teamIdList.join(',')})&select=*&limit=1000`);
 
+      // Previous GW's squads — just enough to diff for "transferred in" badges
+      // in the expanded squad view. No previous GW on GW1.
+      const prevSelections = currentGw > 1
+        ? await sbFetch('team_gw_selections',
+            `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw - 1}&team_id=in.(${teamIdList.join(',')})&select=team_id,squad&limit=1000`)
+        : [];
+      const prevSquadMap = Object.fromEntries(prevSelections.map(s => [s.team_id, s.squad || []]));
+
       const playerIds = new Set();
       selections.forEach(s => (s.squad || []).forEach(pid => playerIds.add(pid)));
       const playerScores = playerIds.size
@@ -498,6 +510,17 @@
         if (!chipsByTeam[r.team_id]) chipsByTeam[r.team_id] = [];
         chipsByTeam[r.team_id].push({ gw: r.gw, chip: r.active_chip });
       });
+      // gw_scores.active_chip for THIS gw only lands once recalc_scores has
+      // scored the team (needs an active fixture), so for the first chunk of
+      // a GW every chip pip looks "unplayed" even though FPL confirmed it at
+      // the deadline. team_gw_selections.active_chip is correct immediately —
+      // patch it in here so the pip/count is right from the start.
+      selections.forEach(sel => {
+        const chip = (sel.active_chip || '').toLowerCase();
+        if (!chip) return;
+        const list = chipsByTeam[sel.team_id] ||= [];
+        if (!list.some(c => c.gw === currentGw)) list.push({ gw: currentGw, chip });
+      });
 
       const prevTotal    = Object.fromEntries(prevScores.map(r => [r.team_id, r.anti_total]));
       const teamInfo     = Object.fromEntries(teams.map(t => [t.team_id, t]));
@@ -511,7 +534,7 @@
       ]);
 
       lastRenderArgs = [scores, teamInfo, prevTotal, currentGw, isLive,
-                        selectionMap, playerScoreMap, chipsByTeam];
+                        selectionMap, playerScoreMap, chipsByTeam, prevSquadMap];
       render(...lastRenderArgs);
     } catch (err) {
       console.error('loadData error:', err);
@@ -602,7 +625,7 @@
   }
 
   function render(scores, teamInfo, prevTotal, gw, isLive,
-                  selectionMap, playerScoreMap, chipsByTeam) {
+                  selectionMap, playerScoreMap, chipsByTeam, prevSquadMap) {
     document.getElementById('live-badge-wrap').innerHTML = isLive
       ? `<div class="live-badge"><span class="live-dot"></span>LIVE · GW${gw}</div>`
       : `<div style="font-size:0.72rem;color:var(--muted)">GW${gw} · Final</div>`;
@@ -635,10 +658,12 @@
     const sortValue = s => {
       switch (sortKey) {
         case 'team':   return (teamInfo[s.team_id]?.team_name || '').toLowerCase();
+        case 'value':  return s.team_value ?? -1;
+        case 'transfers': return s.transfers_gw ?? -1;
         case 'gw':     return s.fpl_raw_pts ?? 0;
         case 'toplay': {
           const sel = selectionMap[s.team_id];
-          const isBB = (s.active_chip || '').toLowerCase() === 'bboost';
+          const isBB = (sel?.active_chip || s.active_chip || '').toLowerCase() === 'bboost';
           return toPlayCount(isBB ? sel?.squad : sel?.squad?.slice(0, 11)) ?? -1;
         }
         case 'pens':   return s.total_pens_gw ?? 0;
@@ -664,8 +689,11 @@
     const topNPts = byRank.slice(0, topN).map(gwPtsOf);
     const topNAvg = topNPts.length ? (topNPts.reduce((a, b) => a + b, 0) / topNPts.length).toFixed(1) : '0.0';
 
-    // Chips played THIS gameweek. active_chip is already on every score row,
-    // so this is a fold over data we have — same figures as the stats page.
+    // Chips played THIS gameweek. Prefer the selection's active_chip (locked
+    // in at the deadline) over the gw_scores row's — gw_scores.active_chip
+    // only lands once recalc_scores has scored that team, so counting off it
+    // alone makes this pill (and the sort/filter that key off the same value)
+    // undercount for as long as any team has yet to have a fixture start.
     const CHIP_PILL = [
       { key: 'wildcard', label: 'WC', cls: 'chip-wc' },
       { key: 'freehit',  label: 'FH', cls: 'chip-fh' },
@@ -674,7 +702,7 @@
     ];
     const chipTally = Object.fromEntries(CHIP_PILL.map(c => [c.key, 0]));
     scores.forEach(sc => {
-      const c = (sc.active_chip || '').toLowerCase();
+      const c = (selectionMap[sc.team_id]?.active_chip || sc.active_chip || '').toLowerCase();
       if (c in chipTally) chipTally[c]++;
     });
     const chipsActive = CHIP_PILL.reduce((a, c) => a + chipTally[c.key], 0);
@@ -757,7 +785,7 @@
     // rank/best/worst/avg above stay computed on the full table, same as
     // sort already leaves rank alone.
     let displayRows = chipFilter
-      ? sorted.filter(s => (s.active_chip || '').toLowerCase() === chipFilter)
+      ? sorted.filter(s => (selectionMap[s.team_id]?.active_chip || s.active_chip || '').toLowerCase() === chipFilter)
       : sorted;
     if (searchQuery) {
       displayRows = displayRows.filter(s => {
@@ -772,7 +800,7 @@
     }
 
     if (!displayRows.length) {
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">
+      tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:28px">
         No teams match${searchQuery ? ` "${searchQuery}"` : ' this filter'}.
       </td></tr>`;
     }
@@ -783,11 +811,16 @@
       const posTied    = rankMap.tied(s);
       const prevPos    = prevRankMap.rank(s);
       const move       = prevPos ? prevPos - pos : 0;
-      const activeChip = s.active_chip || '';
+      const selection  = selectionMap[s.team_id];
+      // Prefer the selection's active_chip (locked in at the deadline) over
+      // the gw_scores row's (s.active_chip), which only lands once
+      // recalc_scores has scored this team — otherwise every chip pip looks
+      // "unplayed" until that team's first fixture kicks off.
+      const activeChip = (selection?.active_chip || s.active_chip || '').toLowerCase();
       const hasPens    = s.total_pens_gw > 0;
       const isExpanded = expandedTeam === s.team_id;
       const prevTot    = prevTotal[s.team_id];
-      const selection  = selectionMap[s.team_id];
+      const prevSquad  = prevSquadMap?.[s.team_id];
 
       const toPlay = toPlayCount(
         activeChip.toLowerCase() === 'bboost' ? selection?.squad : selection?.squad?.slice(0, 11)
@@ -846,6 +879,8 @@
             </div>
           </div>
         </td>
+        <td class="r tight">${s.team_value != null ? `£${(s.team_value / 10).toFixed(1)}m` : '—'}</td>
+        <td class="r tight">${s.transfers_gw ?? '—'}</td>
         <td class="r tight">${toPlayHtml}</td>
         <td class="r tight"><div class="gw-pts">${s.fpl_raw_pts ?? '—'}</div></td>
         <td class="r tight">${hasPens
@@ -885,6 +920,14 @@
           effectiveXi.forEach(pid => { if (!starterIds.includes(pid)) subbedInIds.add(pid); });
         }
 
+        // "Transferred in" tag — suppressed on Wildcard/Free Hit, where almost
+        // the whole squad is technically new and tagging all 15 would be
+        // noise rather than signal (the chip tag already says "rebuilt").
+        const isWcOrFh = activeChip === 'wildcard' || activeChip === 'freehit';
+        const newInIds = (!isWcOrFh && prevSquad)
+          ? new Set(selection.squad.filter(pid => !prevSquad.includes(pid)))
+          : new Set();
+
         const renderPlayer = (pid, i, isStarter) => {
           const isCap = pid === captainId;
           const isVice = pid === viceId;
@@ -898,6 +941,8 @@
           // are always the player's raw single score, so it's applied here for display.
           const capMult = isCap ? (activeChip === '3xc' ? 3 : 2) : 1;
           const tag = isCap ? `(C×${capMult})` : isVice ? '(V)' : '';
+          const inTag = newInIds.has(pid)
+            ? '<span class="player-tag-in" title="Transferred in since last GW">IN</span>' : '';
           const rawPts   = p.base_pts != null ? p.base_pts : null;
           const rawAnti  = p.anti_pts != null ? p.anti_pts : null;
           // anti_pts = base_pts + a flat +9 if the player blanked — multiply only the
@@ -924,6 +969,7 @@
               <span class="player-name">${fixIcon}${autoSubIcon} ${name}
                 ${club ? `<span class="player-club">${club}</span>` : ''}
                 ${tag ? `<span class="player-tag">${tag}</span>` : ''}
+                ${inTag}
               </span>
               <span class="player-mins">${mins}'</span>
               <span class="player-pts">${pts}</span>
@@ -953,11 +999,10 @@
       detailTr.className = 'detail-row';
       detailTr.style.display = isExpanded ? '' : 'none';
       detailTr.innerHTML = `
-        <td colspan="8">
+        <td colspan="10">
           <div class="detail-inner">
             ${detailItem('Prev Total', prevTot ?? '—', false, false, 'Season total going into this gameweek')}
             ${detailItem(penPrefix + 'Transfer Hits', s.hit_pts || 0, s.hit_pts > 0)}
-            ${detailItem('Squad Value', s.team_value != null ? `£${(s.team_value / 10).toFixed(1)}m` : '—', false, false, 'Selling value of the 15-man squad — settles once the gameweek finalises')}
             ${detailItem('Bank', s.bank != null ? `£${(s.bank / 10).toFixed(1)}m` : '—', false, s.bank_pen)}
             ${detailItem(penPrefix + 'Bank Pen', s.bank_pen_pts || 0, s.bank_pen_pts > 0)}
             ${detailItem('Inactive Players', s.inactive_count ?? '—')}
