@@ -563,13 +563,24 @@
       const selections = await sbFetch('team_gw_selections',
         `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&team_id=in.(${memberIds.join(',')})&select=*`);
 
-      // Previous GW's squads — just enough to diff for "transferred in" badges
-      // in the expanded squad view. No previous GW on GW1.
+      // A window of previous squads — enough to diff for "transferred in"
+      // badges. Just gw-1 isn't enough: Free Hit's squad REVERTS the GW
+      // after (unlike Wildcard, which persists), so if last GW was a Free
+      // Hit, diffing against it makes almost the whole reverted squad look
+      // "new". Fetching a few GWs back lets findBaselineSquad() (below)
+      // walk past any number of consecutive Free Hits to the last squad
+      // that actually persists, even if FH/WC end up stacked back-to-back.
+      const LOOKBACK_GWS = 8;
+      const lookbackFrom = Math.max(1, currentGw - LOOKBACK_GWS);
       const prevSelections = currentGw > 1
         ? await sbFetch('team_gw_selections',
-            `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw - 1}&team_id=in.(${memberIds.join(',')})&select=team_id,squad`)
+            `season=eq.${encodeURIComponent(SEASON)}&gw=gte.${lookbackFrom}&gw=lte.${currentGw - 1}&team_id=in.(${memberIds.join(',')})&select=team_id,gw,squad,active_chip&limit=5000`)
         : [];
-      const prevSquadMap = Object.fromEntries(prevSelections.map(s => [s.team_id, s.squad || []]));
+      const selectionsByTeamGw = {};
+      prevSelections.forEach(s => {
+        (selectionsByTeamGw[s.team_id] ||= {})[s.gw] =
+          { squad: s.squad || [], chip: (s.active_chip || '').toLowerCase() };
+      });
 
       // Player IDs from squads → fetch their GW scores
       const playerIds = new Set();
@@ -640,7 +651,7 @@
       ]);
 
       lastRenderArgs = [scores, teamInfo, prevTotal, currentGw, isLive,
-                        selectionMap, playerScoreMap, chipsByTeam, prevSquadMap];
+                        selectionMap, playerScoreMap, chipsByTeam, selectionsByTeamGw];
       render(...lastRenderArgs);
     } catch (err) {
       console.error('loadData error:', err);
@@ -687,6 +698,26 @@
     return `<div class="chips-row">${items.join('')}</div>`;
   }
 
+  // The squad to diff THIS gw's squad against for "transferred in" badges.
+  // Walks backwards from gw-1, skipping past any Free Hit gw (its squad
+  // reverts the week after, so it's never a valid comparison point) until
+  // it finds a gw that wasn't a Free Hit — Wildcard included, since a
+  // Wildcard squad persists. Handles FH/WC stacked in consecutive GWs by
+  // just continuing to walk back past each Free Hit in turn. Returns null
+  // if it walks off the start of the fetched window (GW1, or no data).
+  function findBaselineSquad(teamId, currentGw, selectionsByTeamGw) {
+    const byGw = selectionsByTeamGw[teamId];
+    if (!byGw) return null;
+    let checkGw = currentGw - 1;
+    while (checkGw >= 1) {
+      const entry = byGw[checkGw];
+      if (!entry) return null;
+      if (entry.chip === 'freehit') { checkGw--; continue; }
+      return entry.squad;
+    }
+    return null;
+  }
+
   // Count squad players whose fixture hasn't finished yet (upcoming, or live with 0 mins so far)
   function toPlayCount(squad) {
     if (!squad || !squad.length) return null;
@@ -729,7 +760,7 @@
   }
 
   function render(scores, teamInfo, prevTotal, gw, isLive,
-                  selectionMap, playerScoreMap, chipsByTeam, prevSquadMap) {
+                  selectionMap, playerScoreMap, chipsByTeam, selectionsByTeamGw) {
 
     // Live badge
     document.getElementById('live-badge-wrap').innerHTML = isLive
@@ -767,7 +798,10 @@
       switch (sortKey) {
         case 'team':   return (teamInfo[s.team_id]?.team_name || '').toLowerCase();
         case 'value':  return s.team_value ?? -1;
-        case 'transfers': return s.transfers_gw ?? -1;
+        case 'transfers': {
+          const chip = (selectionMap[s.team_id]?.active_chip || s.active_chip || '').toLowerCase();
+          return (chip === 'wildcard' || chip === 'freehit') ? Infinity : (s.transfers_gw ?? -1);
+        }
         case 'toplay': {
           const sel = selectionMap[s.team_id];
           const isBB = (sel?.active_chip || s.active_chip || '').toLowerCase() === 'bboost';
@@ -947,7 +981,7 @@
       const hasPens    = s.total_pens_gw > 0;
       const isExpanded = expandedTeam === s.team_id;
       const prevTot    = prevTotal[s.team_id];
-      const prevSquad  = prevSquadMap?.[s.team_id];
+      const prevSquad  = findBaselineSquad(s.team_id, gw, selectionsByTeamGw);
 
       const toPlay = toPlayCount(
         activeChip.toLowerCase() === 'bboost' ? selection?.squad : selection?.squad?.slice(0, 11)
@@ -1010,7 +1044,9 @@
         </td>
         <td class="r total-pts total-col">${displayTot}</td>
         <td class="r tight">${toPlayHtml}</td>
-        <td class="r tight">${s.transfers_gw ?? '—'}</td>
+        <td class="r tight">${(activeChip === 'wildcard' || activeChip === 'freehit')
+          ? '<span title="Unlimited transfers — chip played">∞</span>'
+          : (s.transfers_gw ?? '—')}</td>
         <td class="r tight">${s.team_value != null ? `£${(s.team_value / 10).toFixed(1)}m` : '—'}</td>
         <td class="tight team-actions-cell">
           <button type="button" class="team-action-btn see-players-btn">See team</button>
