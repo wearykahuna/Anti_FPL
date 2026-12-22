@@ -9,20 +9,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>antifpl · Overall League</title>
   <style>
-    :root {
-      --bg:#fff; --surface:#fff; --border:#e0e0e0;
-      --text:#111; --muted:#888;
-      --accent:#d62828; --good:#1a7f4b; --warn:#b86e00; --live:#d62828;
-      --font:'Inter',system-ui,sans-serif;
-      --mono:'JetBrains Mono','Fira Code',monospace;
-    }
-    *{box-sizing:border-box;margin:0;padding:0}
-    body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;padding:24px 16px 48px}
 
-    header{max-width:900px;margin:0 auto 32px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
-    .logo-wrap{background:#fff;display:inline-block;line-height:0}
-    .logo-img{height:120px;width:auto;display:block}
-    .meta{text-align:right;font-size:0.78rem;color:var(--muted);font-family:var(--mono);line-height:1.8}
 
     .live-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(214,40,40,0.12);
                 border:1px solid rgba(214,40,40,0.3);color:var(--live);font-size:0.7rem;font-weight:700;
@@ -30,13 +17,8 @@
     .live-dot{width:7px;height:7px;border-radius:50%;background:var(--live);animation:pulse 1.4s ease-in-out infinite}
     @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.7)}}
 
-    .tabs{max-width:900px;margin:0 auto 24px;display:flex;border-bottom:1px solid var(--border);gap:0;flex-wrap:wrap}
-    .tab{padding:10px 18px;font-size:0.82rem;font-weight:600;color:var(--muted);
-         border-bottom:2px solid transparent;cursor:pointer;text-decoration:none;transition:all 0.2s}
-    .tab:hover{color:var(--text)}
-    .tab.active{color:var(--text);border-bottom-color:var(--accent)}
 
-    .gw-bar{max-width:900px;margin:0 auto 20px;display:flex;justify-content:space-between;
+    .gw-bar{max-width:var(--maxw);margin:0 auto 20px;display:flex;justify-content:space-between;
             align-items:flex-start;gap:12px;flex-wrap:wrap}
     .gw-pills{display:flex;gap:12px;flex-wrap:wrap}
     .gw-pill{background:var(--surface);border:1px solid var(--border);border-radius:8px;
@@ -49,7 +31,7 @@
     .gwstats-pill .gw-part{color:var(--text)}
     .gwstats-pill .stats-part{color:var(--accent)}
 
-    .search-bar{max-width:900px;margin:0 auto 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .search-bar{max-width:var(--maxw);margin:0 auto 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
     .search-input{width:100%;max-width:260px;flex-shrink:0;font-family:var(--font);
                   font-size:0.82rem;padding:9px 12px;
                   border:1px solid var(--border);border-radius:8px;color:var(--text);
@@ -57,7 +39,7 @@
     .search-input:focus{border-color:var(--accent)}
     .search-note{font-style:italic;font-size:0.76rem;color:var(--muted)}
 
-    .table-wrap{max-width:900px;margin:0 auto;overflow-x:auto}
+    .table-wrap{max-width:var(--maxw);margin:0 auto;overflow-x:auto}
     /* Fixed layout, EVERY column pinned to an explicit width below —
        including Team now. width:auto (not a forced 900px): with the table
        pinned to 900px but Team left unset, Team absorbed all the leftover
@@ -252,7 +234,7 @@
     .autosub-icon.in{color:var(--good)}
     .autosub-icon.out{color:var(--accent)}
 
-    .state-msg{max-width:900px;margin:80px auto;text-align:center;color:var(--muted);
+    .state-msg{max-width:var(--maxw);margin:80px auto;text-align:center;color:var(--muted);
                font-family:var(--mono);font-size:0.85rem;line-height:2}
     .state-msg .big{font-size:2rem;display:block;margin-bottom:12px}
 
@@ -263,31 +245,18 @@
       .detail-inner{padding-left:14px}
     }
   </style>
+  <link rel="stylesheet" href="shared.css">
   <script data-goatcounter="https://antifpl.goatcounter.com/count"
           async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 
-<header>
-  <div class="logo-wrap">
-    <img src="logo_antifpl.png" alt="antifpl" class="logo-img">
-  </div>
-  <div class="meta">
-    <div id="live-badge-wrap"></div>
-    <div id="last-updated">—</div>
-    <div id="gw-picker" class="gw-picker"></div>
-  </div>
-</header>
+<div id="site-header"></div>
+<script>window.NAV = {page:'leagues',league:'overall'};</script>
+<script src="nav.js"></script>
 
-<div class="tabs">
-  <a class="tab active" href="index.html">Overall antifpl</a>
-  <a class="tab" href="second_chance.html">2nd Chance antifpl</a>
-  <a class="tab" href="players.html?from=index">Player Stats</a>
-  <a class="tab" href="rules.html">Rules</a>
-</div>
-
+<div class="lb-layout"><div class="lb-main">
 <div class="gw-bar" id="gw-bar"></div>
-
 <div class="search-bar">
   <input type="text" id="team-search" class="search-input" placeholder="Search team, manager, or player...">
   <span class="search-note">Click anywhere on a team's row to expand and see their team.</span>
@@ -311,6 +280,9 @@
     <tbody id="tbody"></tbody>
   </table>
 </div>
+</div><!-- /lb-main -->
+<aside id="side-panel" class="side-panel"></aside>
+</div><!-- /lb-layout -->
 
 <script>
   const SUPABASE_URL = 'https://qudcjhmbextpfdgdxihs.supabase.co';
@@ -801,8 +773,6 @@
 
     document.getElementById('gw-bar').innerHTML = `
       <div class="gw-pills">
-        <a class="gw-pill gwstats-pill" href="weekly_stats.html?from=index"><span class="gw-part">GW</span><span class="stats-part">Stats</span></a>
-        <div class="gw-pill"><strong>${scores.length}</strong>Teams</div>
         <div class="gw-pill"><strong>${best}</strong>Best GW score</div>
         <div class="gw-pill"><strong>${worst}</strong>Worst GW score</div>
         <div class="gw-pill"><strong>${avg}</strong>GW average</div>
@@ -942,6 +912,7 @@
 
       const tr = document.createElement('tr');
       tr.className = `team-row${isExpanded ? ' expanded' : ''}`;
+      tr.dataset.team = s.team_id;
       tr.innerHTML = `
         <td class="pos ${pos <= 3 ? 'top3' : ''}">${posTied ? '=' : ''}${pos}${moveStr}</td>
         <td>
@@ -1097,6 +1068,7 @@
 
     document.getElementById('state-msg').style.display = 'none';
     document.getElementById('leaderboard').style.display = '';
+    if (window.syncSidePanel) syncSidePanel();
   }
 
   function detailItem(label, value, isPen = false, isWarn = false, tip = '') {
@@ -1107,6 +1079,7 @@
 
   function toggleExpand(teamId) {
     expandedTeam = (expandedTeam === teamId) ? null : teamId;
+    if (window.fastExpand && fastExpand(expandedTeam)) return;
     loadData();
   }
 

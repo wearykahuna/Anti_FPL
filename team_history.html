@@ -10,22 +10,9 @@
   <title>antifpl · GW History</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <style>
-    :root {
-      --bg:#fff; --surface:#fff; --border:#e0e0e0;
-      --text:#111; --muted:#888;
-      --accent:#d62828; --good:#1a7f4b; --warn:#b86e00; --live:#d62828;
-      --font:'Inter',system-ui,sans-serif;
-      --mono:'JetBrains Mono','Fira Code',monospace;
-    }
-    *{box-sizing:border-box;margin:0;padding:0}
-    body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;padding:24px 16px 48px}
 
-    header{max-width:900px;margin:0 auto 24px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
-    .logo-wrap{background:#fff;display:inline-block;line-height:0}
-    .logo-img{height:120px;width:auto;display:block}
-    .meta{text-align:right;font-size:0.78rem;color:var(--muted);font-family:var(--mono);line-height:1.8}
 
-    .back-link{max-width:900px;margin:0 auto 12px;display:block;font-size:0.78rem;color:var(--muted);
+    .back-link{max-width:var(--maxw);margin:0 auto 12px;display:block;font-size:0.78rem;color:var(--muted);
       text-decoration:none}
     .back-link:hover{color:var(--text)}
 
@@ -34,18 +21,18 @@
       text-decoration:none;display:inline-block;transition:background 0.15s}
     .fpl-link:hover{background:#e6e6e6;color:var(--text)}
 
-    .team-header{max-width:900px;margin:0 auto 20px}
+    .team-header{max-width:var(--maxw);margin:0 auto 20px}
     .team-header h1{font-size:1.4rem}
     .team-header .manager{color:var(--muted);font-size:0.9rem;margin-top:2px}
 
-    .gw-bar{max-width:900px;margin:0 auto 20px;display:flex;gap:12px;flex-wrap:wrap}
+    .gw-bar{max-width:var(--maxw);margin:0 auto 20px;display:flex;gap:12px;flex-wrap:wrap}
     .gw-pill{background:var(--surface);border:1px solid var(--border);border-radius:8px;
              padding:8px 16px;font-size:0.78rem;color:var(--muted)}
     .gw-pill strong{color:var(--text);font-size:1rem;display:block}
-    .section-label{max-width:900px;margin:0 auto 8px;font-size:0.7rem;font-weight:700;
+    .section-label{max-width:var(--maxw);margin:0 auto 8px;font-size:0.7rem;font-weight:700;
       letter-spacing:0.08em;text-transform:uppercase;color:var(--muted)}
 
-    .panel{max-width:900px;margin:0 auto 24px;background:var(--surface);border:1px solid var(--border);
+    .panel{max-width:var(--maxw);margin:0 auto 24px;background:var(--surface);border:1px solid var(--border);
       border-radius:10px;padding:16px}
     .panel-title{font-size:0.7rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;
       color:var(--muted);margin-bottom:12px}
@@ -59,7 +46,7 @@
       color:var(--muted);margin-bottom:8px}
     .chart-wrap-sm{position:relative;height:130px}
 
-    .table-wrap{max-width:900px;margin:0 auto 24px;overflow-x:auto;background:var(--surface);
+    .table-wrap{max-width:var(--maxw);margin:0 auto 24px;overflow-x:auto;background:var(--surface);
       border:1px solid var(--border);border-radius:10px}
     .chip-table-wrap{max-width:280px;margin:0 0 4px}
     table{width:100%;border-collapse:collapse;font-size:0.85rem}
@@ -77,25 +64,21 @@
     .season-stats-table thead th.r{text-align:left}
     .season-stats-table td.r{text-align:left}
 
-    .state-msg{max-width:900px;margin:80px auto;text-align:center;color:var(--muted);
+    .state-msg{max-width:var(--maxw);margin:80px auto;text-align:center;color:var(--muted);
                font-family:var(--mono);font-size:0.85rem;line-height:2}
     .state-msg .big{font-size:2rem;display:block;margin-bottom:12px}
 
     @media (max-width:600px){td,th{padding:8px 6px}}
   </style>
+  <link rel="stylesheet" href="shared.css">
   <script data-goatcounter="https://antifpl.goatcounter.com/count"
           async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 
-<header>
-  <div class="logo-wrap">
-    <img src="logo_antifpl.png" alt="antifpl" class="logo-img">
-  </div>
-  <div class="meta">
-    <div id="last-updated">—</div>
-  </div>
-</header>
+<div id="site-header"></div>
+<script>window.NAV = {page:'leagues',picker:false,league:(new URLSearchParams(location.search).get('sc')==='1'?'second':undefined)};</script>
+<script src="nav.js"></script>
 
 <a class="back-link" id="back-link" href="index.html">&larr; Back to Overall antifpl</a>
 <script>if (new URLSearchParams(location.search).get('sc') === '1') { const b = document.getElementById('back-link'); b.href = 'second_chance.html'; b.innerHTML = '&larr; Back to 2nd Chance antifpl'; }</script>

@@ -10,32 +10,12 @@
   <title>antifpl · Weekly Stats</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <style>
-    :root {
-      --bg:#fff; --surface:#fff; --border:#e0e0e0;
-      --text:#111; --muted:#888;
-      --accent:#d62828; --good:#1a7f4b; --warn:#b86e00; --live:#d62828;
-      --font:'Inter',system-ui,sans-serif;
-      --mono:'JetBrains Mono','Fira Code',monospace;
-    }
-    *{box-sizing:border-box;margin:0;padding:0}
-    body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;padding:24px 16px 48px}
 
-    header{max-width:1000px;margin:0 auto 32px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
-    .logo-wrap{background:#fff;display:inline-block;line-height:0}
-    .logo-img{height:120px;width:auto;display:block}
-    .meta{text-align:right;font-size:0.78rem;color:var(--muted);font-family:var(--mono);line-height:1.8}
 
-    .tabs{max-width:1000px;margin:0 auto 24px;display:flex;border-bottom:1px solid var(--border);gap:0;flex-wrap:wrap}
-    .tab{padding:10px 18px;font-size:0.82rem;font-weight:600;color:var(--muted);
-         border-bottom:2px solid transparent;cursor:pointer;text-decoration:none;transition:all 0.2s}
-    .tab:hover{color:var(--text)}
-    .tab.active{color:var(--text);border-bottom-color:var(--accent)}
-    .tab .gw-part{color:var(--text)}
-    .tab .stats-part{color:var(--accent)}
 
-    .gw-bar{max-width:1000px;margin:0 auto 20px;font-size:0.82rem;color:var(--muted)}
+    .gw-bar{max-width:var(--maxw);margin:0 auto 20px;font-size:0.82rem;color:var(--muted)}
 
-    .chip-stats-bar{max-width:1000px;margin:0 auto 20px;display:flex;gap:12px;flex-wrap:wrap}
+    .chip-stats-bar{max-width:var(--maxw);margin:0 auto 20px;display:flex;gap:12px;flex-wrap:wrap}
     .chip-stat-pill{background:var(--surface);border:1px solid var(--border);border-radius:8px;
              padding:10px 16px;font-size:0.78rem;color:var(--muted);flex:1 1 240px}
     .chip-stat-pill .csp-label{font-weight:700;color:var(--text);font-size:0.7rem;
@@ -51,7 +31,7 @@
     .chip-stat-pill .csp-meta a{color:var(--muted);text-decoration:none}
     .chip-stat-pill .csp-meta a:hover{color:var(--text);text-decoration:underline}
 
-    .panel{max-width:1000px;margin:0 auto 20px;background:var(--surface);border:1px solid var(--border);
+    .panel{max-width:var(--maxw);margin:0 auto 20px;background:var(--surface);border:1px solid var(--border);
       border-radius:10px;padding:16px}
     .charts-toggle{display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none}
     .charts-toggle-label{font-size:0.75rem;color:var(--muted);font-family:var(--mono)}
@@ -69,7 +49,7 @@
     .chip-cell.tc{color:#d62828}
     .chip-col{white-space:nowrap}
 
-    .table-wrap{max-width:1000px;margin:0 auto;overflow-x:auto}
+    .table-wrap{max-width:var(--maxw);margin:0 auto;overflow-x:auto}
     table{width:100%;border-collapse:collapse;font-size:0.83rem}
     thead th{text-align:left;padding:9px 12px;font-size:0.65rem;font-weight:600;letter-spacing:0.06em;
              color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;
@@ -83,30 +63,22 @@
     td.r{text-align:left;font-family:var(--mono);font-size:0.82rem}
     td.gw-cell{font-weight:600}
 
-    .state-msg{max-width:1000px;margin:80px auto;text-align:center;color:var(--muted);
+    .state-msg{max-width:var(--maxw);margin:80px auto;text-align:center;color:var(--muted);
                font-family:var(--mono);font-size:0.85rem;line-height:2}
 
     @media (max-width:600px){
       td,th{padding:8px 6px}
     }
   </style>
+  <link rel="stylesheet" href="shared.css">
   <script data-goatcounter="https://antifpl.goatcounter.com/count"
           async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 
-<header>
-  <div class="logo-wrap">
-    <img src="logo_antifpl.png" alt="antifpl" class="logo-img">
-  </div>
-  <div class="meta">
-    <div id="last-updated">—</div>
-  </div>
-</header>
-
-<div class="tabs" id="tabs-bar"></div>
-
-<div class="gw-bar" id="gw-bar"></div>
+<div id="site-header"></div>
+<script>window.NAV = {page:'gwstats',picker:false,league:(new URLSearchParams(location.search).get('league')==='second'?'second':'overall')};</script>
+<script src="nav.js"></script>
 
 <div class="chip-stats-bar" id="chip-stats-bar"></div>
 
@@ -151,36 +123,23 @@
   const SUPABASE_URL = 'https://qudcjhmbextpfdgdxihs.supabase.co';
   const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1ZGNqaG1iZXh0cGZkZ2R4aWhzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2MjEzMTQsImV4cCI6MjA5NDE5NzMxNH0.TRapf8KXSpM2XPrzprIhObi5cp0Sxt2wxel9novZRMA';
   const SEASON = '2026/27';
+  // ?league=second → 2nd Chance stats: GW20+ only, team set from second_chance_entries.
+  // Teams scored in the main game reuse their main rows; the rest live under SEASON-2C.
+  const IS_2C      = window.NAV.league === 'second';
+  const SEASON_2C  = SEASON + '-2C';
+  const START_GW   = 20;
+  const SEASON_IN  = encodeURIComponent(`in.(${SEASON},${SEASON_2C})`);
+  let entryByTeam  = new Map();
+  const seasonOf   = tid => (entryByTeam.get(tid)?.scored_in === '2c') ? SEASON_2C : SEASON;
+  const keepRows   = rows => IS_2C
+    ? rows.filter(r => entryByTeam.has(r.team_id) && r.season === seasonOf(r.team_id))
+    : rows;
 
   let ROWS = [];
   let sortKey = 'gw';
   let sortDir = 1;
   let TOP_N = null;  // set from the overall league's team count once loaded — never hardcode
 
-  // Nav is context-sensitive: only show the mini-league link if we arrived via
-  // mini_league.html's own "?from=mini_league" — otherwise a global (Overall)
-  // visitor could use this page as a back door into a mini-league they weren't
-  // given the invite code for. GWStats itself sits right after whichever tab
-  // is the actual origin (mini-league or overall), rather than in a fixed
-  // slot, so the nav reads as "you came from X, here's X's GW stats".
-  (function renderNav() {
-    const from = new URLSearchParams(location.search).get('from');
-    const gwStatsTab = '<a class="tab active" href="weekly_stats.html' + (from ? `?from=${from}` : '') +
-      '"><span class="gw-part">GW</span><span class="stats-part">Stats</span></a>';
-    const links = [];
-    if (from === 'mini_league') {
-      links.push('<a class="tab" href="mini_league.html">The next Badly drawn boy</a>');
-      links.push(gwStatsTab);
-      links.push('<a class="tab" href="index.html">Overall antifpl</a>');
-    } else {
-      links.push('<a class="tab" href="index.html">Overall antifpl</a>');
-      links.push(gwStatsTab);
-    }
-    links.push('<a class="tab" href="second_chance.html">2nd Chance antifpl</a>');
-    links.push('<a class="tab" href="players.html' + (from ? `?from=${from}` : '') + '">Player Stats</a>');
-    links.push('<a class="tab" href="rules.html">Rules</a>');
-    document.getElementById('tabs-bar').innerHTML = links.join('');
-  })();
 
   async function sbFetch(table, params = '') {
     const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${params}`,
@@ -214,8 +173,15 @@
 
   async function loadData() {
     try {
-      const teams = await sbFetch('teams',
-        `season=eq.${encodeURIComponent(SEASON)}&eligible=eq.true&select=team_id,team_name&limit=1000`);
+      if (IS_2C) {
+        const entries = await sbFetchAll('second_chance_entries',
+          `season=eq.${encodeURIComponent(SEASON)}&select=team_id,scored_in`);
+        entryByTeam = new Map(entries.map(e => [e.team_id, e]));
+      }
+      const teams = IS_2C
+        ? keepRows(await sbFetchAll('teams', `season=${SEASON_IN}&select=team_id,team_name,season`))
+        : await sbFetch('teams',
+            `season=eq.${encodeURIComponent(SEASON)}&eligible=eq.true&select=team_id,team_name&limit=1000`);
       const totalTeams = teams.length;
       const teamNameById = new Map(teams.map(t => [t.team_id, t.team_name]));
 
@@ -224,8 +190,26 @@
       // the Top N Avg column) already live on every gw_scores row, so this
       // whole page is a pure client-side aggregation of existing data — no
       // new table or backend computation needed.
-      const allRows = await sbFetchAll('gw_scores',
-        `season=eq.${encodeURIComponent(SEASON)}&select=team_id,gw,anti_gw_pts,anti_total,active_chip&order=gw.asc`);
+      let allRows = IS_2C
+        ? keepRows(await sbFetchAll('gw_scores',
+            `season=${SEASON_IN}&gw=gte.${START_GW}&select=team_id,gw,anti_gw_pts,anti_total,active_chip,late_pen_pts,season&order=gw.asc`))
+        : await sbFetchAll('gw_scores',
+            `season=eq.${encodeURIComponent(SEASON)}&select=team_id,gw,anti_gw_pts,anti_total,active_chip&order=gw.asc`);
+      if (IS_2C) {
+        // 2nd Chance total = running sum from GW20 (late-join rows included in the
+        // total, but excluded from best/worst/average — a flat charge isn't a score).
+        const run = new Map();
+        allRows.sort((a, b) => a.gw - b.gw).forEach(r => {
+          const t = (run.get(r.team_id) || 0) + (r.anti_gw_pts || 0);
+          run.set(r.team_id, t);
+          r.anti_total = t;
+        });
+        allRows = allRows.filter(r => !(r.late_pen_pts > 0));
+      }
+      if (IS_2C && !allRows.length) {
+        showError('2nd Chance stats will appear here once GW20 has been played.');
+        return;
+      }
 
       // Captain/VC picks per GW — same table players.html reads for its
       // current-GW captain counts, here folded across the whole season.
@@ -234,8 +218,11 @@
         `season=eq.${encodeURIComponent(SEASON)}&select=player_id,web_name`);
       const nameById = new Map(players.map(p => [p.player_id, p.web_name]));
 
-      const selections = await sbFetchAll('team_gw_selections',
-        `season=eq.${encodeURIComponent(SEASON)}&select=gw,captain_id,vice_captain_id`);
+      const selections = IS_2C
+        ? keepRows(await sbFetchAll('team_gw_selections',
+            `season=${SEASON_IN}&gw=gte.${START_GW}&select=team_id,gw,captain_id,vice_captain_id,season`))
+        : await sbFetchAll('team_gw_selections',
+            `season=eq.${encodeURIComponent(SEASON)}&select=gw,captain_id,vice_captain_id`);
 
       const bySelGw = {};
       selections.forEach(s => (bySelGw[s.gw] ||= []).push(s));
@@ -425,8 +412,6 @@
         splitStatPill('Bench Boost Score', bestBbRow, worstBbRow) +
         splitStatPill('Free Hit Score', bestFhRow, worstFhRow);
 
-      document.getElementById('gw-bar').textContent =
-        'These stats are for the overall antifpl table.';
       document.getElementById('last-updated').textContent =
         `Updated ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 
