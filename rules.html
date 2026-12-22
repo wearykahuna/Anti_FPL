@@ -39,6 +39,13 @@
        color:var(--muted);margin:32px 0 12px}
     h2:first-of-type{margin-top:0}
 
+    .brand{font-weight:800;letter-spacing:-0.01em}
+    .brand .b-a{color:#000}
+    .brand .b-f{color:var(--accent)}
+    .intro-top{font-size:1.05rem;line-height:1.7}
+    .divider{margin:56px 0 20px;padding-top:28px;border-top:3px solid var(--accent)}
+    .divider span{font-size:0.68rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--accent)}
+    .divider h2{font-size:1.3rem;letter-spacing:0;text-transform:none;color:var(--text);margin:4px 0 0}
     .rule-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;
                padding:16px 20px;margin-bottom:10px;display:flex;justify-content:space-between;
                align-items:flex-start;gap:16px;flex-wrap:wrap}
@@ -73,23 +80,40 @@
 
 <div class="tabs">
   <a class="tab" href="index.html">Overall antifpl</a>
+  <a class="tab" href="second_chance.html">2nd Chance antifpl</a>
   <a class="tab active" href="rules.html">Rules</a>
 </div>
 
 <div class="content">
-  <div class="intro">
-    <strong>antifpl is normal Fantasy Premier League, flipped.</strong>
-    Every manager plays a normal FPL team as usual — but on this league table, the
-    <strong>lowest score wins</strong>. Everything below is added <em>on top of</em> your
-    normal FPL gameweek score, so the goal each week is to score as few points as possible
-    while avoiding these penalties.
+  <div class="intro intro-top">
+    <div><strong><span class="brand"><span class="b-a">anti</span><span class="b-f">fpl</span></span> is Fantasy Premier League, flipped.</strong></div>
+    <div>Lowest score wins.</div>
+    <div>Penalties are added on top.</div>
+  </div>
+
+  <h2>The Basics</h2>
+  <div class="note-list">
+    <ul>
+      <li>Your gameweek score is your normal FPL score (auto-subs included) plus any penalties below. Your total is the sum of every gameweek.</li>
+      <li><strong>Ties</strong> share the same position (e.g. 1st, 2nd, 2nd, 4th).</li>
+      <li><strong>Who counts in the main game:</strong> only teams that were created for Gameweek 1. A team created mid-season isn't scored in the main game (but see 2nd Chance below).</li>
+      <li>Being in the <span class="brand"><span class="b-a">anti</span><span class="b-f">fpl</span></span> league on the official FPL site is all you need to be scored.</li>
+    </ul>
   </div>
 
   <h2>Penalties</h2>
 
   <div class="rule-card">
     <div>
-      <div class="rule-name">Inactive Player</div>
+      <div class="rule-name">Transfer Hits</div>
+      <div class="rule-desc">Per extra transfer beyond your free transfer(s).</div>
+    </div>
+    <div class="rule-pts">+4 pts each</div>
+  </div>
+
+  <div class="rule-card">
+    <div>
+      <div class="rule-name">Inactive Player(s)</div>
       <div class="rule-desc">Per player in your final starting XI (after auto-subs) who played 0 minutes that gameweek. During a Bench Boost, this applies across all 15 players in your squad, not just the XI.</div>
     </div>
     <div class="rule-pts">+9 pts each</div>
@@ -97,32 +121,24 @@
 
   <div class="rule-card">
     <div>
-      <div class="rule-name">Bank</div>
-      <div class="rule-desc">Applied if you finish the gameweek with more than £3.0m sitting unused in the bank.</div>
-    </div>
-    <div class="rule-pts">+25 pts</div>
-  </div>
-
-  <div class="rule-card">
-    <div>
-      <div class="rule-name">Transfer Hits</div>
-      <div class="rule-desc">Per extra transfer beyond your free transfer(s). Unlike normal FPL — where a hit subtracts from your score — here it adds to it.</div>
-    </div>
-    <div class="rule-pts">+4 pts each</div>
-  </div>
-
-  <div class="rule-card">
-    <div>
-      <div class="rule-name">Captain / Vice-Captain</div>
-      <div class="rule-desc">Applied only if BOTH your captain and vice-captain play 0 minutes in the same gameweek.</div>
+      <div class="rule-name">Captain and VC no shows</div>
+      <div class="rule-desc">Applied only if BOTH your captain and vice-captain play 0 minutes in the same gameweek. Auto-subs then come on to score for your team as usual.</div>
     </div>
     <div class="rule-pts">+15 pts</div>
   </div>
 
   <div class="rule-card">
     <div>
+      <div class="rule-name">&gt; £3.0m in the bank</div>
+      <div class="rule-desc">Applied for each gameweek you have more than £3.0m in the bank. It's about the money you hold going into the gameweek, not what's left at the end of it.</div>
+    </div>
+    <div class="rule-pts">+25 pts</div>
+  </div>
+
+  <div class="rule-card">
+    <div>
       <div class="rule-name">Unused Chip</div>
-      <div class="rule-desc">Per required chip (Bench Boost, Triple Captain, Free Hit) not used by the half-season deadline. Wildcard is exempt. Each of the 3 required chips is issued twice a season — once per half — so there are two deadlines: <strong>GW19</strong> for the first half, and <strong>GW38</strong> for the second.</div>
+      <div class="rule-desc">Per required chip (Bench Boost, Triple Captain, Free Hit). Wildcard is exempt. FPL issues each chip twice a season so there are two deadlines: <strong>GW19</strong> and <strong>GW38</strong>. Each chip still unused at a deadline costs +25. Not playing your chips also makes you <strong>ineligible to win</strong>, and is generally not in the spirit of the game. Next season is likely to be harsher.</div>
     </div>
     <div class="rule-pts">+25 pts each</div>
   </div>
@@ -130,9 +146,29 @@
   <h2>During a Live Gameweek</h2>
   <div class="note-list">
     <ul>
-      <li>Chip penalties are never applied mid-gameweek — they're only settled at the GW19/GW38 deadlines.</li>
+      <li>Chip penalties are only settled at the end-of-half deadlines, never mid-gameweek.</li>
       <li>Inactive-player and Captain/Vice-Captain penalties only get confirmed once the relevant fixtures have finished — until then they're shown as <em>pending</em>, not final.</li>
       <li>Bank and Transfer Hit penalties apply immediately, since both are already known at the start of the gameweek.</li>
+    </ul>
+  </div>
+
+  <div class="divider" id="second-chance">
+    <h2>2nd Chance <span class="brand"><span class="b-a">anti</span><span class="b-f">fpl</span></span></h2>
+  </div>
+
+  <div class="intro">
+    <strong>A fresh start from Gameweek 20.</strong>
+    2nd Chance is its own league table, running <strong>GW20 to GW38</strong> with everyone on
+    <strong>0 points</strong>. The main-game rules above apply unchanged, apart from the points below.
+  </div>
+
+  <div class="note-list">
+    <ul>
+      <li><strong>Already in <span class="brand"><span class="b-a">anti</span><span class="b-f">fpl</span></span>?</strong> You're entered automatically. Your GW1&ndash;19 results don't count; your 2nd Chance total is your points from GW20.</li>
+      <li><strong>New here?</strong> Create your FPL team before the <strong>GW20 deadline</strong>, then join the league on the <a href="second_chance.html" style="color:var(--accent)">2nd Chance page</a>. You must be in that league to be scored.</li>
+      <li><strong>Joining late (GW21&ndash;24):</strong> you're charged <strong>+99 pts for each 2nd Chance gameweek you missed</strong>, e.g. a team created for GW23 starts on 297. That's 11 players &times; 9 pts, as if you'd fielded no one. The charges show in your gameweek-by-gameweek breakdown.</li>
+      <li><strong>No entry after GW24.</strong> A team first created for GW25 or later isn't scored.</li>
+      <li><strong>Chips:</strong> only the <strong>GW38</strong> deadline applies; the GW19 one doesn't.</li>
     </ul>
   </div>
 </div>

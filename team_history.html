@@ -97,7 +97,8 @@
   </div>
 </header>
 
-<a class="back-link" href="index.html">&larr; Back to Overall antifpl</a>
+<a class="back-link" id="back-link" href="index.html">&larr; Back to Overall antifpl</a>
+<script>if (new URLSearchParams(location.search).get('sc') === '1') { const b = document.getElementById('back-link'); b.href = 'second_chance.html'; b.innerHTML = '&larr; Back to 2nd Chance antifpl'; }</script>
 
 <div id="state-msg" class="state-msg">Loading GW history...</div>
 
@@ -197,6 +198,24 @@
   const SUPABASE_URL = 'https://qudcjhmbextpfdgdxihs.supabase.co';
   const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1ZGNqaG1iZXh0cGZkZ2R4aWhzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2MjEzMTQsImV4cCI6MjA5NDE5NzMxNH0.TRapf8KXSpM2XPrzprIhObi5cp0Sxt2wxel9novZRMA';
   const SEASON = '2026/27';
+  // ?sc=1 → 2nd Chance view: GW20+ only, totals restart at 0, late-join charges shown.
+  const SC          = new URLSearchParams(location.search).get('sc') === '1';
+  const SEASON_2C   = SEASON + '-2C';
+  const START_GW    = 20;
+  const SEASON_IN   = `in.(${encodeURIComponent(SEASON)},${encodeURIComponent(SEASON_2C)})`;
+  let entryByTeam = {};
+  const seasonOf = tid => entryByTeam[tid]?.scored_in === '2c' ? SEASON_2C : SEASON;
+  const keepRows = rows => rows.filter(r => r.season === seasonOf(r.team_id));
+  const isLate   = r => { const e = entryByTeam[r.team_id]; return !!e && r.gw < e.started_event; };
+  // anti_total on a row is the main-game total; 2nd Chance restarts at GW20, so
+  // rebuild it as a per-team running sum of anti_gw_pts (late-join charges included).
+  function withScTotals(rows) {
+    const run = {};
+    return [...rows].sort((a, b) => a.gw - b.gw).map(r => {
+      run[r.team_id] = (run[r.team_id] || 0) + (r.anti_gw_pts || 0);
+      return { ...r, anti_total: run[r.team_id], _late: isLate(r) };
+    });
+  }
 
   const CHIP_LABEL = { wildcard: 'WC', freehit: 'FH', bboost: 'BB', '3xc': 'TC' };
 
@@ -252,22 +271,37 @@
     if (!teamId) { showError('No team_id given.'); return; }
 
     try {
-      const teamRows = await sbFetch('teams',
-        `season=eq.${encodeURIComponent(SEASON)}&team_id=eq.${teamId}&select=team_id,team_name,manager&limit=1`);
-      if (!teamRows.length) { showError('Team not found.'); return; }
-      const team = teamRows[0];
-
-      const gwRows = await sbFetch('gw_scores',
-        `season=eq.${encodeURIComponent(SEASON)}&team_id=eq.${teamId}&select=gw,anti_gw_pts,anti_total,active_chip,team_value,in_the_bank,total_pens_gw,transfers_gw&order=gw.asc`);
+      let team, gwRows, scTeamIds = [];
+      if (SC) {
+        const entries = await sbFetchAll('second_chance_entries',
+          `season=eq.${encodeURIComponent(SEASON)}&select=team_id,scored_in,started_event,late_gws,late_pen_pts`);
+        entryByTeam = Object.fromEntries(entries.map(e => [e.team_id, e]));
+        scTeamIds = entries.map(e => e.team_id);
+        if (!entryByTeam[teamId]) { showError('This team is not in 2nd Chance.'); return; }
+        const teamRows = keepRows(await sbFetch('teams',
+          `season=${SEASON_IN}&team_id=eq.${teamId}&select=team_id,season,team_name,manager`));
+        if (!teamRows.length) { showError('Team not found.'); return; }
+        team = teamRows[0];
+        gwRows = withScTotals(keepRows(await sbFetch('gw_scores',
+          `season=${SEASON_IN}&team_id=eq.${teamId}&gw=gte.${START_GW}&select=gw,season,team_id,anti_gw_pts,anti_total,active_chip,team_value,in_the_bank,total_pens_gw,transfers_gw,late_pen_pts&order=gw.asc`)));
+      } else {
+        const teamRows = await sbFetch('teams',
+          `season=eq.${encodeURIComponent(SEASON)}&team_id=eq.${teamId}&select=team_id,team_name,manager&limit=1`);
+        if (!teamRows.length) { showError('Team not found.'); return; }
+        team = teamRows[0];
+        gwRows = await sbFetch('gw_scores',
+          `season=eq.${encodeURIComponent(SEASON)}&team_id=eq.${teamId}&select=gw,anti_gw_pts,anti_total,active_chip,team_value,in_the_bank,total_pens_gw,transfers_gw&order=gw.asc`);
+      }
 
       // All teams, all GWs up to this team's latest — needed to compute a
       // true shared-tie Global Rank and the weekly best/worst badges (which
       // are global accolades, not scoped to any one team).
       const maxGw = gwRows.length ? Math.max(...gwRows.map(r => r.gw)) : 0;
-      const allTeamsRows = maxGw
-        ? await sbFetchAll('gw_scores',
-            `season=eq.${encodeURIComponent(SEASON)}&gw=lte.${maxGw}&select=team_id,gw,anti_total,anti_gw_pts&order=gw.asc`)
-        : [];
+      const allTeamsRows = !maxGw ? []
+        : SC ? withScTotals(keepRows(await sbFetchAll('gw_scores',
+            `season=${SEASON_IN}&gw=gte.${START_GW}&gw=lte.${maxGw}&team_id=in.(${scTeamIds.join(',')})&select=team_id,season,gw,anti_gw_pts`)))
+        : await sbFetchAll('gw_scores',
+            `season=eq.${encodeURIComponent(SEASON)}&gw=lte.${maxGw}&select=team_id,gw,anti_total,anti_gw_pts&order=gw.asc`);
       const byGw = {};
       allTeamsRows.forEach(r => {
         if (typeof r.anti_total !== 'number') return;
@@ -278,7 +312,7 @@
       const badgeByGw = {};
       Object.entries(byGw).forEach(([gw, rows]) => {
         rankByGw[gw] = competitionRank(rows, r => r.anti_total);
-        const ptsRows = rows.filter(r => typeof r.anti_gw_pts === 'number');
+        const ptsRows = rows.filter(r => typeof r.anti_gw_pts === 'number' && !r._late);
         if (ptsRows.length) {
           gwRankByGw[gw] = competitionRank(ptsRows, r => r.anti_gw_pts);
           const best  = Math.min(...ptsRows.map(r => r.anti_gw_pts));
@@ -311,7 +345,7 @@
       const bestRank = gwRows.reduce((min, r) =>
         r.shared_rank != null && r.shared_rank < min ? r.shared_rank : min, Infinity);
 
-      const ptsRows = gwRows.filter(r => typeof r.anti_gw_pts === 'number');
+      const ptsRows = gwRows.filter(r => typeof r.anti_gw_pts === 'number' && !r._late);   // late-join charges aren't scores
       const avgPts  = ptsRows.length
         ? ptsRows.reduce((sum, r) => sum + r.anti_gw_pts, 0) / ptsRows.length
         : null;
@@ -367,13 +401,13 @@
         <tr id="gw-row-${r.gw}">
           <td>${r.gw}</td>
           <td class="r">${r.anti_gw_pts ?? '—'}</td>
-          <td class="r">${r.gw_rank_tied ? '=' : ''}${r.gw_rank ?? '—'}</td>
+          <td class="r">${r._late ? '—' : (r.gw_rank_tied ? '=' : '') + (r.gw_rank ?? '—')}</td>
           <td class="r">${r.anti_total ?? '—'}</td>
           <td class="r">${r.rank_tied ? '=' : ''}${r.shared_rank ?? '—'}</td>
           <td>${badges}</td>
-          <td class="r">${r.transfers_gw ?? ''}</td>
-          <td class="r">${r.total_pens_gw ?? '—'}</td>
-          <td>${r.active_chip ? (CHIP_LABEL[r.active_chip] || r.active_chip) : '—'}</td>
+          <td class="r">${r._late ? '' : (r.transfers_gw ?? '')}</td>
+          <td class="r">${r._late ? `<span style="color:var(--accent)" title="Late-join charge for a 2nd Chance gameweek missed">${r.late_pen_pts || r.total_pens_gw} late</span>` : (r.total_pens_gw ?? '—')}</td>
+          <td>${r._late ? '<span title="Team not yet created">&#x23F1; late</span>' : r.active_chip ? (CHIP_LABEL[r.active_chip] || r.active_chip) : '—'}</td>
           <td class="r">${r.team_value != null ? `£${(r.team_value / 10).toFixed(1)}m` : '—'}</td>
           <td class="r">${r.in_the_bank != null ? `£${(r.in_the_bank / 10).toFixed(1)}m` : '—'}</td>
           <td style="text-align:right">

@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" href="favicon-32.png" sizes="32x32" />
+  <link rel="icon" type="image/png" href="favicon-16.png" sizes="16x16" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>antifpl · 2nd Chance</title>
+  <style>
+    :root {
+      --bg:#fff; --surface:#fff; --border:#e0e0e0;
+      --text:#111; --muted:#888;
+      --accent:#d62828; --good:#1a7f4b; --warn:#b86e00; --live:#d62828;
+      --font:'Inter',system-ui,sans-serif;
+      --mono:'JetBrains Mono','Fira Code',monospace;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;padding:24px 16px 48px}
+
+    header{max-width:900px;margin:0 auto 32px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+    .logo-wrap{background:#fff;display:inline-block;line-height:0}
+    .logo-img{height:120px;width:auto;display:block}
+    .meta{text-align:right;font-size:0.78rem;color:var(--muted);font-family:var(--mono);line-height:1.8}
+
+    .live-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(214,40,40,0.12);
+                border:1px solid rgba(214,40,40,0.3);color:var(--live);font-size:0.7rem;font-weight:700;
+                letter-spacing:0.1em;padding:3px 10px;border-radius:99px;margin-bottom:4px}
+    .live-dot{width:7px;height:7px;border-radius:50%;background:var(--live);animation:pulse 1.4s ease-in-out infinite}
+    @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.7)}}
+
+    .tabs{max-width:900px;margin:0 auto 24px;display:flex;border-bottom:1px solid var(--border);gap:0;flex-wrap:wrap}
+    .tab{padding:10px 18px;font-size:0.82rem;font-weight:600;color:var(--muted);
+         border-bottom:2px solid transparent;cursor:pointer;text-decoration:none;transition:all 0.2s}
+    .tab:hover{color:var(--text)}
+    .tab.active{color:var(--text);border-bottom-color:var(--accent)}
+
+    .gw-bar{max-width:900px;margin:0 auto 20px;display:flex;justify-content:space-between;
+            align-items:flex-start;gap:12px;flex-wrap:wrap}
+    .gw-pills{display:flex;gap:12px;flex-wrap:wrap}
+    .gw-pill{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+             padding:8px 16px;font-size:0.78rem;color:var(--muted)}
+    .gw-pill strong{color:var(--text);font-size:1rem;display:block}
+
+    .gwstats-pill{display:flex;align-items:center;justify-content:center;text-decoration:none;
+             font-size:1rem;font-weight:700;transition:border-color 0.15s,box-shadow 0.15s}
+    .gwstats-pill:hover{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+    .gwstats-pill .gw-part{color:var(--text)}
+    .gwstats-pill .stats-part{color:var(--accent)}
+
+    .search-bar{max-width:900px;margin:0 auto 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .search-input{width:100%;max-width:260px;flex-shrink:0;font-family:var(--font);
+                  font-size:0.82rem;padding:9px 12px;
+                  border:1px solid var(--border);border-radius:8px;color:var(--text);
+                  background:#fff;outline:none;transition:border-color 0.15s}
+    .search-input:focus{border-color:var(--accent)}
+    .search-note{font-style:italic;font-size:0.76rem;color:var(--muted)}
+
+    .table-wrap{max-width:900px;margin:0 auto;overflow-x:auto}
+    /* Fixed layout, EVERY column pinned to an explicit width below —
+       including Team now. width:auto (not a forced 900px): with the table
+       pinned to 900px but Team left unset, Team absorbed all the leftover
+       space up to 900px regardless of how little its actual content needed
+       — a big visible gap before GW Score. Pinning Team too means the
+       table's rendered width is just the sum of these fixed numbers (sits
+       left-aligned, narrower than the 900px cap, rather than stretched to
+       fill it) — scores sit right after the team block with no gap, and
+       since every number here is identical in index.html and
+       mini_league.html, the two pages are still byte-for-byte the same
+       width. On mobile, .table-wrap's overflow-x:auto still lets this
+       scroll sideways rather than squeezing every column to illegibility. */
+    table{table-layout:fixed;width:auto;border-collapse:collapse;font-size:0.85rem}
+    thead th:nth-child(1){width:40px}   /* # */
+    thead th:nth-child(2){width:230px}  /* Team */
+    thead th:nth-child(3){width:72px}   /* GW Score */
+    thead th:nth-child(4){width:64px}   /* Total */
+    thead th:nth-child(5){width:64px}   /* To Play */
+    thead th:nth-child(6){width:56px}   /* Transfers */
+    thead th:nth-child(7){width:72px}   /* Squad Value */
+    thead th:nth-child(8){width:100px}  /* See team / GW History, stacked */
+    /* Headers match the (black) value colour below them — only the sort
+       accent and the hover state read as distinct from a plain value now. */
+    thead th{text-align:left;padding:10px 14px;font-size:0.68rem;font-weight:600;letter-spacing:0.08em;
+             color:var(--text);border-bottom:1px solid var(--border);white-space:nowrap}
+    thead th.r{text-align:right}
+    /* Narrower numeric columns (To Play .. GW Score): let the header
+       label wrap onto two lines instead of forcing the column wide enough for
+       a long label on one line — that was the main thing pushing the table
+       into needing a horizontal scrollbar. */
+    /* Both header AND value share this now — a narrow fixed-width column
+       (e.g. "9 to play") needs to be able to wrap onto a second line just
+       as much as a long header label does, not just the header. */
+    th.tight,td.tight{padding-left:8px;padding-right:8px;white-space:normal;line-height:1.15}
+    th.tight{vertical-align:bottom}
+    thead th[data-key]{cursor:pointer;user-select:none}
+    thead th[data-key].sorted{color:var(--accent)}
+    tbody tr.team-row{border-bottom:1px solid var(--border);cursor:pointer;transition:background 0.15s}
+    tbody tr.team-row:hover,tbody tr.team-row.expanded{background:var(--surface)}
+    td{padding:12px 14px;vertical-align:middle;white-space:nowrap}
+    /* Single source of truth for every numeric value's font — GW Score,
+       Total, To Play, Transfers and Squad Value all read at the same size. */
+    td.r{text-align:right;font-family:var(--mono);font-size:0.88rem}
+
+    .pos{font-family:var(--mono);font-size:0.75rem;color:var(--muted);width:32px}
+    .pos.top3{color:var(--good);font-weight:700}
+
+    /* Team column is now a tight fixed width (closing the gap to the score
+       columns) — a long name needs to be able to wrap rather than overflow
+       the cell, so these override the general td{white-space:nowrap}. */
+    .team-name{font-weight:600;font-size:0.88rem;white-space:normal}
+    .manager-name{font-size:0.72rem;color:var(--muted);margin-top:2px;white-space:normal}
+
+    /* Grid, not flex-wrap: flex-wrap let a row overhang to 5/6/7 pips
+       depending on available width — grid with a fixed 4 columns always
+       breaks cleanly into two even rows of 4 (WC/FH/BB/TC x2 each = 8). */
+    .chips-row{display:grid;grid-template-columns:repeat(4, max-content);gap:5px;margin-top:4px}
+    .chip-pill-wrap{display:inline-flex;flex-direction:column;align-items:center;gap:1px}
+    .chip-pill{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:22px;
+               padding:1px 4px;font-size:0.55rem;font-weight:700;letter-spacing:0.05em;
+               border-radius:3px;line-height:1.5;border:1px solid transparent}
+    /* GW the chip was used in, directly under its own pip — replaces the old
+       separate "WC · GW1" summary line below the whole chips row. */
+    .chip-pill-gw{font-family:var(--mono);font-size:0.52rem;color:var(--muted);line-height:1}
+    /* ── Chip colour system ───────────────────────────────────────────────
+       One source of truth: WC purple / FH amber / BB cyan / TC red, matching
+       the dashboards' --chip-* vars. Each has a pastel background and a
+       darker "ink" for text, so the same pair is used by BOTH the chip pips
+       in a team row and the "Chips active" pill breakdown. State is carried
+       by fill, not hue: available = pastel, used = drained to grey, live =
+       solid + pulsing. */
+    .chip-wc{--chip-soft:#f0e8fd;--chip-ink:#6d28d9;--chip-solid:#7c3aed}
+    .chip-fh{--chip-soft:#fdf1dd;--chip-ink:#955900;--chip-solid:#b86e00}
+    .chip-bb{--chip-soft:#e0f3f8;--chip-ink:#06708f;--chip-solid:#0891b2}
+    .chip-tc{--chip-soft:#fce8e8;--chip-ink:#b31f1f;--chip-solid:#d62828}
+
+    .chip-avail{background:var(--chip-soft);color:var(--chip-ink);border-color:#e3e3e3;
+                border-color:color-mix(in srgb, var(--chip-solid) 28%, transparent)}
+    /* Spent chips drain to grey so what's gone reads at a glance, plus an
+       explicit cross overlay so "used" doesn't rely on colour alone. */
+    .chip-used{background:#ececec;color:#aaa;border-color:#ddd}
+    .chip-used::after{content:'';position:absolute;inset:0;pointer-events:none;
+               background:
+                 linear-gradient(to top right, transparent calc(50% - 0.5px), rgba(136,136,136,0.65) 50%, transparent calc(50% + 0.5px)),
+                 linear-gradient(to top left,  transparent calc(50% - 0.5px), rgba(136,136,136,0.65) 50%, transparent calc(50% + 0.5px))}
+    .chip-live{background:var(--chip-solid);color:#fff;border-color:var(--chip-solid);
+               animation:chip-pulse 1.4s ease-in-out infinite}
+
+    /* Same pastel pair, reused in the "Chips active" summary pill. Also
+       doubles as a clickable filter toggle for the table below it. */
+    .chip-tag{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:4px;
+              font-size:0.62rem;font-weight:700;letter-spacing:0.04em;
+              background:var(--chip-soft);color:var(--chip-ink);border:1px solid #e3e3e3;
+              border-color:color-mix(in srgb, var(--chip-solid) 28%, transparent);
+              cursor:pointer}
+    .chip-tag:hover{filter:brightness(0.96)}
+    .chip-tag.active{background:var(--chip-solid);color:#fff;border-color:var(--chip-solid)}
+    .chip-clear-btn{background:none;border:none;padding:0;margin-left:6px;font-size:0.62rem;
+                    font-weight:600;color:var(--muted);text-decoration:underline;cursor:pointer;
+                    font-family:inherit}
+    .chip-clear-btn:hover{color:var(--text)}
+    @keyframes chip-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.6;transform:scale(0.96)}}
+
+    .badge-provisional{display:inline-block;animation:badge-flash 1.8s ease-in-out infinite}
+    @keyframes badge-flash{0%,100%{opacity:0.25}50%{opacity:0.7}}
+
+    /* Font/size now come from td.r — only weight distinguishes these. */
+    .gw-pts{font-weight:700}
+    .total-pts{color:var(--accent);font-weight:700}
+    /* Penalty annotation sits underneath the GW Score itself (e.g. "28" over
+       "(+9 pen)") instead of its own column — stays red either way. */
+    .pen-inline{font-size:0.68rem;font-weight:600;color:var(--accent);font-family:var(--mono);margin-top:1px}
+    /* Total header: red and bold, matching its value — an ID selector so it
+       isn't fighting for priority with the (same red) .sorted accent. */
+    #total-header{color:var(--accent);font-weight:800}
+    /* Whole Total column gets a pale grey background — header and values
+       alike — so it reads as the "headline" column at a glance. */
+    .total-col{background:#f0f0f0}
+    @media (prefers-color-scheme:dark){
+      .total-col{background:rgba(255,255,255,0.08)}
+    }
+    /* To Play header picks up the same brown-gold as its "still to play" value. */
+    #toplay-header{color:var(--warn)}
+
+    .to-play-cell{color:var(--muted)}
+    .to-play-cell.has-some{color:var(--warn);font-weight:700}
+
+    /* See team / GW History now stack in the same (last) column, so they
+       share one base class — identical font/padding/shape — and the cell
+       itself is a flex column with the default align-items:stretch, which
+       makes both buttons exactly the same width regardless of their text
+       length, rather than hardcoding a width on each. */
+    .team-actions-cell{display:flex;flex-direction:column;gap:4px}
+    .team-action-btn{font-family:var(--font);font-size:0.62rem;font-weight:600;
+               border-radius:6px;padding:4px 6px;cursor:pointer;white-space:nowrap;
+               text-align:center;text-decoration:none;display:block;transition:background 0.15s}
+    .see-players-btn{color:var(--accent);background:rgba(214,40,40,0.08);
+               border:1px solid rgba(214,40,40,0.25)}
+    .see-players-btn:hover{background:rgba(214,40,40,0.16)}
+    .gw-history-btn{color:var(--muted);background:#f0f0f0;border:1px solid var(--border)}
+    .gw-history-btn:hover{background:#e6e6e6;color:var(--text)}
+
+    .gw-picker{display:flex;align-items:center;justify-content:flex-end;gap:6px;
+               flex-wrap:wrap;margin-top:6px;font-size:0.72rem;color:var(--muted)}
+    .gw-select{font-family:var(--font);font-size:0.72rem;color:var(--text);background:var(--surface);
+               border:1px solid var(--border);border-radius:6px;padding:4px 8px;cursor:pointer}
+    .gw-past-note{font-size:0.68rem;color:var(--warn);font-weight:600;width:100%;text-align:right}
+    @media (max-width:600px){
+      .gw-picker{justify-content:flex-start}
+      .gw-past-note{text-align:left}
+    }
+
+    tr.detail-row td{padding:0;border-bottom:1px solid var(--border)}
+    .detail-inner{padding:16px 14px 16px 46px;display:grid;
+                  grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;background:#f9f9f9}
+    .detail-item{display:flex;flex-direction:column;gap:2px}
+    .detail-label{font-size:0.65rem;letter-spacing:0.08em;color:var(--muted);text-transform:uppercase}
+    .detail-value{font-family:var(--mono);font-size:0.88rem}
+    .detail-value.pen{color:var(--accent)}
+    .detail-value.ok{color:var(--good)}
+
+    .squad-section{padding:0 14px 16px 14px;background:#f9f9f9;border-top:1px solid var(--border)}
+    .squad-header{display:flex;justify-content:space-between;padding:10px 0 6px;font-size:0.68rem;
+                  letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);
+                  border-bottom:1px solid var(--border);margin-bottom:4px}
+    .squad-legend{font-family:var(--mono);letter-spacing:0;text-transform:none}
+    .bench-divider{font-family:var(--mono);font-size:0.62rem;letter-spacing:0.12em;text-transform:uppercase;
+                   color:#fff;background:var(--warn);border-radius:3px;padding:3px 8px;display:inline-block;
+                   margin:10px 0 4px}
+    .player-row{display:grid;grid-template-columns:36px 1fr 48px 48px 48px 48px;gap:8px;align-items:center;
+                padding:5px 0;font-size:0.82rem;border-bottom:1px dashed #ececec}
+    .player-row.bench{background:#fbeedd;padding:5px 6px;margin:0 -6px;border-left:3px solid var(--warn);
+                      border-bottom:1px dashed #f0dcc0}
+    .player-row.inactive{opacity:0.5}
+    .player-pos{font-family:var(--mono);font-size:0.7rem;color:var(--muted);text-align:center}
+    .player-name{font-weight:500}
+    .player-tag{display:inline-block;font-size:0.62rem;color:var(--warn);font-weight:700;margin-left:4px}
+    .player-tag-in{display:inline-block;font-size:0.6rem;color:#fff;font-weight:700;margin-left:4px;
+               background:var(--good);border-radius:3px;padding:0 4px;letter-spacing:0.04em}
+    .player-club{display:inline-block;font-size:0.6rem;color:var(--muted);letter-spacing:0.05em;margin-left:4px}
+    .player-mins,.player-pts,.player-anti,.player-cost{font-family:var(--mono);text-align:right;font-size:0.8rem}
+    .player-mins{color:var(--muted)}
+    .player-anti{color:var(--accent);font-weight:600}
+    .player-cost{color:var(--muted)}
+
+    .fix-icon{display:inline-block;width:14px;text-align:center;font-size:0.7rem;margin-right:2px;font-weight:700}
+    .fix-icon.done{color:var(--good)}
+    .fix-icon.live{color:var(--live);animation:pulse 1.4s ease-in-out infinite}
+    .fix-icon.upc{color:var(--warn);font-weight:800;font-size:0.8rem}
+
+    .autosub-icon{display:inline-block;width:12px;text-align:center;font-size:0.65rem;font-weight:800;margin-right:1px}
+    .autosub-icon.in{color:var(--good)}
+    .autosub-icon.out{color:var(--accent)}
+
+    .state-msg{max-width:900px;margin:80px auto;text-align:center;color:var(--muted);
+               font-family:var(--mono);font-size:0.85rem;line-height:2}
+    .state-msg .big{font-size:2rem;display:block;margin-bottom:12px}
+
+
+    @media (max-width:600px){
+      .logo{font-size:1.3rem}
+      td,th{padding:10px 8px}
+      .detail-inner{padding-left:14px}
+    }
+    .cta{display:inline-block;margin-top:12px;background:var(--accent);color:#fff;font-weight:700;
+         font-size:0.9rem;padding:11px 20px;border-radius:8px;text-decoration:none}
+    .cta:hover{opacity:.9}
+    .steps{counter-reset:s;list-style:none;margin:0}
+    .steps li{counter-increment:s;position:relative;padding:12px 0 12px 40px;font-size:0.9rem;
+              line-height:1.55;border-bottom:1px dashed var(--border)}
+    .steps li:last-child{border-bottom:0}
+    .steps li::before{content:counter(s);position:absolute;left:0;top:11px;width:26px;height:26px;border-radius:50%;
+                      background:var(--accent);color:#fff;font-weight:700;font-size:0.8rem;
+                      display:flex;align-items:center;justify-content:center}
+    .keyfacts{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+    .fact{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 16px;
+          font-size:0.78rem;color:var(--muted)}
+    .fact strong{display:block;color:var(--text);font-size:1.05rem}
+    .fact.late strong{color:var(--accent)}
+    #holding .content{max-width:900px;margin:0 auto}
+    #holding .intro{font-size:1rem;line-height:1.6;margin-bottom:20px}
+    #holding h2{font-size:0.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:8px 0 12px}
+    .rule-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px}
+    .brand{font-weight:800;letter-spacing:-0.01em}
+    .brand .b-a{color:#000}
+    .brand .b-f{color:var(--accent)}
+    .paths{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;align-items:start}
+    .path h3{font-size:1rem;margin-bottom:8px}
+    .path p{font-size:0.9rem;line-height:1.55}
+    .late-badge{font-size:0.75rem;margin-left:4px;cursor:help}
+  </style>
+  <script data-goatcounter="https://antifpl.goatcounter.com/count"
+          async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="logo-wrap">
+    <img src="logo_antifpl.png" alt="antifpl" class="logo-img">
+  </div>
+  <div class="meta">
+    <div id="live-badge-wrap"></div>
+    <div id="last-updated">—</div>
+    <div id="gw-picker" class="gw-picker"></div>
+  </div>
+</header>
+
+<div class="tabs">
+  <a class="tab" href="index.html">Overall antifpl</a>
+  <a class="tab active" href="second_chance.html">2nd Chance antifpl</a>
+  <a class="tab" href="rules.html#second-chance">Rules</a>
+</div>
+
+<div id="holding" style="display:none">
+<div class="content">
+  <div class="intro">
+    Scoring begins at <strong>GW20</strong> and everyone starts on <strong>0 points</strong>.
+    The leaderboard will appear here once GW20 kicks off.
+  </div>
+
+  <div class="keyfacts">
+    <div class="fact late"><strong>GW24</strong>Last gameweek you can join. Teams created after GW20 get <b>+99 pts per GW missed</b> (11 players &times; 9 pts, as if you'd fielded no one).</div>
+  </div>
+
+  <h2>How to take part</h2>
+  <div class="paths">
+    <div class="rule-card path" style="display:block">
+      <h3>Already in the main <span class="brand"><span class="b-a">anti</span><span class="b-f">fpl</span></span> league?</h3>
+      <p>Do nothing &mdash; you're entered automatically. Your GW1&ndash;19 results don't carry over.</p>
+    </div>
+    <div class="rule-card path" style="display:block">
+      <h3>New here?</h3>
+      <ol class="steps">
+        <li>Create your FPL team on the official site (before the GW20 deadline to start on time).</li>
+        <li>Read the <a href="rules.html" style="color:var(--accent)">rules</a> &mdash; it's normal FPL, but the <em>lowest</em> score wins.</li>
+        <li>Join the league <strong>"Anti 2nd Chance [GW20+]"</strong> using the button below or code <strong>ifox1z</strong>.</li>
+        <li>You must be in this league to be scored.</li>
+      </ol>
+      <a class="cta" href="https://fantasy.premierleague.com/leagues/auto-join/ifox1z" target="_blank" rel="noopener">Join the 2nd Chance league &rarr;</a>
+    </div>
+  </div>
+</div>
+</div>
+
+<div id="board">
+<div class="gw-bar" id="gw-bar"></div>
+
+<div class="search-bar">
+  <input type="text" id="team-search" class="search-input" placeholder="Search team, manager, or player...">
+  <span class="search-note">Click anywhere on a team's row to expand and see their team.</span>
+</div>
+
+<div class="table-wrap">
+  <div id="state-msg" class="state-msg">Loading leaderboard...</div>
+  <table id="leaderboard" style="display:none">
+    <thead>
+      <tr>
+        <th data-key="rank">#</th>
+        <th data-key="team">Team</th>
+        <th class="r tight" data-key="gwscore" id="gw-score-header">GW Score</th>
+        <th class="r total-col" data-key="total" id="total-header">Total</th>
+        <th class="r tight" data-key="toplay" id="toplay-header">To Play</th>
+        <th class="r tight" data-key="transfers" title="Transfers made since the previous gameweek">Transfers</th>
+        <th class="r tight" data-key="value" title="Selling value of the 15-man squad">Squad Value</th>
+        <th class="tight"></th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+</div><!-- /#board -->
+
+<script>
+  const SUPABASE_URL = 'https://qudcjhmbextpfdgdxihs.supabase.co';
+  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1ZGNqaG1iZXh0cGZkZ2R4aWhzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2MjEzMTQsImV4cCI6MjA5NDE5NzMxNH0.TRapf8KXSpM2XPrzprIhObi5cp0Sxt2wxel9novZRMA';
+  const SEASON      = '2026/27';
+  const SEASON_2C   = SEASON + '-2C';   // scored_in='2c' teams live under this season key
+  const START_GW    = 20;               // 2nd Chance scoring starts here, everyone on 0
+  const SEASON_IN   = `in.(${encodeURIComponent(SEASON)},${encodeURIComponent(SEASON_2C)})`;
+  const LATE_PEN_PER_GW = 99;
+  let entryByTeam = {};                 // team_id -> second_chance_entries row
+  // A team's rows live under ONE season: its main-game season, or SEASON_2C.
+  const seasonOf  = tid => entryByTeam[tid]?.scored_in === '2c' ? SEASON_2C : SEASON;
+  const keepRows  = rows => rows.filter(r => r.season === seasonOf(r.team_id));
+  const isLateRow = r => { const e = entryByTeam[r.team_id]; return !!e && r.gw < e.started_event; };
+  const REFRESH_MS  = 60 * 1000;
+
+  let refreshTimer;
+  let expandedTeam = null;
+  let lastRenderArgs = null;
+  let sortKey = 'total';
+  let sortDir = 1;
+  let chipFilter = null;   // null = show all; else one of CHIP_PILL's keys
+  let searchQuery = '';    // lowercased; matched against team name + manager name
+
+  // Gameweek being VIEWED. null = follow the live/current GW. Must live out
+  // here, not inside loadData(), because toggleExpand() re-runs loadData and
+  // would otherwise reset it on every row expand.
+  let viewGw = null;
+  let latestGw = null;      // the real current GW, for the selector's range
+  (function readUrlState() {
+    const q = new URLSearchParams(location.search);
+    const g = parseInt(q.get('gw'), 10);
+    if (Number.isInteger(g) && g >= START_GW && g <= 38) viewGw = g;
+  })();
+
+  function setViewGw(g) {
+    viewGw = (g === latestGw) ? null : g;
+    expandedTeam = null;
+    const url = new URL(location.href);
+    if (viewGw === null) url.searchParams.delete('gw');
+    else url.searchParams.set('gw', viewGw);
+    history.replaceState(null, '', url);
+    loadData();
+  }
+
+  document.querySelectorAll('#leaderboard thead th[data-key]').forEach(th => {
+    th.addEventListener('click', () => {
+      const key = th.dataset.key;
+      if (sortKey === key) sortDir *= -1;
+      else { sortKey = key; sortDir = 1; }
+      if (lastRenderArgs) render(...lastRenderArgs);
+    });
+  });
+
+  // Delegated (not re-bound each render, since #gw-bar's innerHTML is replaced
+  // every render() call): click a chip count to filter the table down to just
+  // that chip's teams for this GW, click it again (or "clear") to reset.
+  document.getElementById('gw-bar').addEventListener('click', (e) => {
+    const clearBtn = e.target.closest('.chip-clear-btn');
+    if (clearBtn) {
+      chipFilter = null;
+      if (lastRenderArgs) render(...lastRenderArgs);
+      return;
+    }
+    const tag = e.target.closest('.chip-tag[data-chip]');
+    if (!tag) return;
+    const chip = tag.dataset.chip;
+    chipFilter = chipFilter === chip ? null : chip;
+    if (lastRenderArgs) render(...lastRenderArgs);
+  });
+
+  document.getElementById('team-search').addEventListener('input', (e) => {
+    searchQuery = e.target.value.trim().toLowerCase();
+    if (lastRenderArgs) render(...lastRenderArgs);
+  });
+
+  async function sbFetch(table, params = '') {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${params}`,
+      { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } });
+    if (!r.ok) throw new Error(`${table}: ${r.status} ${r.statusText}`);
+    return r.json();
+  }
+
+  // Paginated fetch — needed for season-long, all-team queries that can exceed 1000 rows
+  // (e.g. gw_rank history across ~80 teams × 38 GWs).
+  async function sbFetchAll(table, params = '') {
+    const rows = [];
+    let offset = 0;
+    while (true) {
+      const sep = params ? '&' : '';
+      const batch = await sbFetch(table, `${params}${sep}limit=1000&offset=${offset}`);
+      rows.push(...batch);
+      if (batch.length < 1000) break;
+      offset += 1000;
+    }
+    return rows;
+  }
+
+  // Standard competition ("1,2,2,4") ranking: ties share the same rank and
+  // the next distinct value skips ahead by the number of teams tied above it.
+  // valueOf(row) — lower is better (anti-fpl totals/scores: lower = best).
+  // Returns {rank(row), tied(row)} — tied() is true when 2+ rows share a rank.
+  function competitionRank(rows, valueOf) {
+    const sorted = [...rows].sort((a, b) => valueOf(a) - valueOf(b));
+    const rankOf = new Map();
+    let rank = 0, seen = 0, prevVal = null;
+    sorted.forEach(r => {
+      seen++;
+      const v = valueOf(r);
+      if (prevVal === null || v !== prevVal) { rank = seen; prevVal = v; }
+      rankOf.set(r, rank);
+    });
+    const countByRank = {};
+    rankOf.forEach(rk => { countByRank[rk] = (countByRank[rk] || 0) + 1; });
+    return {
+      rank: row => rankOf.get(row),
+      tied: row => countByRank[rankOf.get(row)] > 1,
+    };
+  }
+
+  // Cumulative 2nd Chance points per team for GW START_GW..upToGw, from the
+  // entry teams' own gw_scores rows (main season, or SEASON_2C for 2c teams).
+  // Late-join rows (99 pts per missed GW) are included in the totals. Finished
+  // GWs are stable, so this is cached and refetched only when the finished-GW
+  // count changes — NOT on every silent 60s poll.
+  let cumCache = { upToGw: null, rows: [] };
+  async function loadFinishedRows(upToGw, teamIds) {
+    if (upToGw < START_GW) return [];
+    if (cumCache.upToGw === upToGw) return cumCache.rows;
+    const rows = keepRows(await sbFetchAll('gw_scores',
+      `season=${SEASON_IN}&gw=gte.${START_GW}&gw=lte.${upToGw}&team_id=in.(${teamIds.join(',')})&select=team_id,gw,season,anti_gw_pts`));
+    cumCache = { upToGw, rows };
+    return rows;
+  }
+
+  // Lowest/highest-score badges per finished GW. Late-join rows are excluded —
+  // a flat 99 is a penalty, not a score — so they can never win a "worst week".
+  function computeWeeklyBadges(rows) {
+    const byGw = {};
+    rows.forEach(r => {
+      if (typeof r.anti_gw_pts !== 'number' || isLateRow(r)) return;
+      (byGw[r.gw] ||= []).push(r);
+    });
+    const badges = {};
+    Object.values(byGw).forEach(gwRows => {
+      const best  = Math.min(...gwRows.map(r => r.anti_gw_pts));
+      const worst = Math.max(...gwRows.map(r => r.anti_gw_pts));
+      gwRows.forEach(r => {
+        badges[r.team_id] ||= { stars: 0, circles: 0 };
+        if (r.anti_gw_pts === best)  badges[r.team_id].stars++;
+        if (r.anti_gw_pts === worst) badges[r.team_id].circles++;
+      });
+    });
+    return badges;
+  }
+
+  // Provisional badge for the CURRENT (still-live) GW only, from rows already loaded.
+  function computeProvisionalBadges(scores, isLive) {
+    const out = {};
+    if (!isLive) return out;
+    const valid = scores.filter(r => typeof r.anti_gw_pts === 'number' && !isLateRow(r));
+    if (!valid.length) return out;
+    const best  = Math.min(...valid.map(r => r.anti_gw_pts));
+    const worst = Math.max(...valid.map(r => r.anti_gw_pts));
+    valid.forEach(r => { out[r.team_id] = { star: r.anti_gw_pts === best, circle: r.anti_gw_pts === worst }; });
+    return out;
+  }
+
+  function showHolding() {
+    document.getElementById('holding').style.display = '';
+    document.getElementById('board').style.display = 'none';
+    document.getElementById('live-badge-wrap').innerHTML = '';
+    document.getElementById('last-updated').textContent = '';
+    document.getElementById('gw-picker').innerHTML = '';
+  }
+
+  async function loadData() {
+    try {
+      const gwData = await sbFetch('gameweeks',
+        `season=eq.${encodeURIComponent(SEASON)}&is_current=eq.true&select=*&limit=1`);
+      let currentGw, isLive;
+      if (gwData.length > 0) {
+        currentGw = gwData[0].gw;
+        isLive = !gwData[0].is_finished;
+      } else {
+        const latest = await sbFetch('gw_scores',
+          `season=eq.${encodeURIComponent(SEASON)}&select=gw&order=gw.desc&limit=1`);
+        currentGw = latest[0]?.gw || 1;
+        isLive = false;
+      }
+
+      // Viewing a past GW: pin to it, and force isLive false. gwPtsOf/totalOf
+      // branch on isLive and would otherwise show raw FPL points instead of
+      // anti points, and recompute Total as prevTotal + gw.
+      latestGw = currentGw;
+      if (latestGw < START_GW) { showHolding(); return; }
+      document.getElementById('holding').style.display = 'none';
+      document.getElementById('board').style.display = '';
+      // Normalise first: a ?gw= at or beyond the current GW just means "live".
+      if (viewGw !== null && viewGw >= latestGw) viewGw = null;
+      if (viewGw !== null) {
+        currentGw = viewGw;
+        isLive = false;
+      }
+
+      // Everyone enrolled in 2nd Chance — auto-enrolled main-game teams plus
+      // joiners. second_chance_entries is the single source of truth.
+      const entries = await sbFetchAll('second_chance_entries',
+        `season=eq.${encodeURIComponent(SEASON)}&select=team_id,source,scored_in,started_event,late_gws,late_pen_pts`);
+      entryByTeam = Object.fromEntries(entries.map(e => [e.team_id, e]));
+      const teamIdList = entries.map(e => e.team_id);
+      if (!teamIdList.length) {
+        showError('No teams enrolled yet.');
+        return;
+      }
+      const teamRows = await sbFetchAll('teams',
+        `season=${SEASON_IN}&team_id=in.(${teamIdList.join(',')})&select=team_id,season,manager,team_name`);
+      const teams = keepRows(teamRows);
+
+      const scores = keepRows(await sbFetch('gw_scores',
+        `season=${SEASON_IN}&gw=eq.${currentGw}&team_id=in.(${teamIdList.join(',')})&select=*&limit=2000`));
+
+      // Finished GWs only (START_GW..completed): feeds previous totals AND badges.
+      const completedGw = isLive ? currentGw - 1 : currentGw;
+      const finishedRows = await loadFinishedRows(completedGw, teamIdList);
+      window.weeklyBadges = computeWeeklyBadges(finishedRows);
+      window.provisionalBadges = computeProvisionalBadges(scores, isLive);
+      // Running total going INTO currentGw (2nd Chance points only, GW20 onward).
+      const cumPrev = {};
+      finishedRows.forEach(r => { if (r.gw < currentGw) cumPrev[r.team_id] = (cumPrev[r.team_id] || 0) + (r.anti_gw_pts || 0); });
+      const prevScores = currentGw > START_GW
+        ? teamIdList.map(id => ({ team_id: id, anti_total: cumPrev[id] ?? 0 }))
+        : [];
+
+      const selections = keepRows(await sbFetch('team_gw_selections',
+        `season=${SEASON_IN}&gw=eq.${currentGw}&team_id=in.(${teamIdList.join(',')})&select=*&limit=2000`));
+
+      // A window of previous squads — enough to diff for "transferred in"
+      // badges. Just gw-1 isn't enough: Free Hit's squad REVERTS the GW
+      // after (unlike Wildcard, which persists), so if last GW was a Free
+      // Hit, diffing against it makes almost the whole reverted squad look
+      // "new". Fetching a few GWs back lets findBaselineSquad() (below)
+      // walk past any number of consecutive Free Hits to the last squad
+      // that actually persists, even if FH/WC end up stacked back-to-back.
+      const LOOKBACK_GWS = 8;
+      const lookbackFrom = Math.max(1, currentGw - LOOKBACK_GWS);
+      const prevSelections = currentGw > 1
+        ? keepRows(await sbFetch('team_gw_selections',
+            `season=${SEASON_IN}&gw=gte.${lookbackFrom}&gw=lte.${currentGw - 1}&team_id=in.(${teamIdList.join(',')})&select=team_id,season,gw,squad,active_chip&limit=5000`))
+        : [];
+      const selectionsByTeamGw = {};
+      prevSelections.forEach(s => {
+        (selectionsByTeamGw[s.team_id] ||= {})[s.gw] =
+          { squad: s.squad || [], chip: (s.active_chip || '').toLowerCase() };
+      });
+
+      const playerIds = new Set();
+      selections.forEach(s => (s.squad || []).forEach(pid => playerIds.add(pid)));
+      const playerScores = playerIds.size
+        ? await sbFetch('player_gw_scores',
+            `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&player_id=in.(${[...playerIds].join(',')})&select=*`)
+        : [];
+
+      if (!window.playerNames) {
+        const allPlayers = await sbFetch('players',
+          `season=eq.${encodeURIComponent(SEASON)}&select=player_id,web_name,position,team_short,team_id,now_cost&limit=1000`);
+        window.playerNames = Object.fromEntries(allPlayers.map(p => [p.player_id, p.web_name]));
+        window.playerPositions = Object.fromEntries(allPlayers.map(p => [p.player_id, p.position]));
+        window.playerTeams = Object.fromEntries(allPlayers.map(p => [p.player_id, p.team_short]));
+        window.playerTeamIds = Object.fromEntries(allPlayers.map(p => [p.player_id, p.team_id]));
+        window.playerCosts = Object.fromEntries(allPlayers.map(p => [p.player_id, p.now_cost]));
+      }
+
+      // Fixtures for the current GW
+      const fixtures = await sbFetch('fixtures',
+        `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&select=*`);
+      const clubStatus = {};
+      fixtures.forEach(f => {
+        let st;
+        if (f.finished || f.finished_provisional) st = 'finished';
+        else if (f.started)                       st = 'live';
+        else                                      st = 'upcoming';
+        clubStatus[f.team_h] = st;
+        clubStatus[f.team_a] = st;
+      });
+      window.clubStatus = clubStatus;
+
+      const tids = scores.map(s => s.team_id);
+      // Chips reset at GW20, so only chips played in the 2nd Chance window count.
+      const chipsRows = tids.length
+        ? keepRows(await sbFetch('gw_scores',
+            `season=${SEASON_IN}&gw=gte.${START_GW}&team_id=in.(${tids.join(',')})&active_chip=neq.&select=team_id,season,gw,active_chip&limit=5000`))
+        : [];
+      const chipsByTeam = {};
+      chipsRows.forEach(r => {
+        if (!chipsByTeam[r.team_id]) chipsByTeam[r.team_id] = [];
+        chipsByTeam[r.team_id].push({ gw: r.gw, chip: r.active_chip });
+      });
+      // gw_scores.active_chip for THIS gw only lands once recalc_scores has
+      // scored the team (needs an active fixture), so for the first chunk of
+      // a GW every chip pip looks "unplayed" even though FPL confirmed it at
+      // the deadline. team_gw_selections.active_chip is correct immediately —
+      // patch it in here so the pip/count is right from the start.
+      selections.forEach(sel => {
+        const chip = (sel.active_chip || '').toLowerCase();
+        if (!chip) return;
+        const list = chipsByTeam[sel.team_id] ||= [];
+        if (!list.some(c => c.gw === currentGw)) list.push({ gw: currentGw, chip });
+      });
+
+      const prevTotal    = Object.fromEntries(prevScores.map(r => [r.team_id, r.anti_total]));
+      const teamInfo     = Object.fromEntries(teams.map(t => [t.team_id, t]));
+      const selectionMap = Object.fromEntries(selections.map(s => [s.team_id, s]));
+      const playerScoreMap = Object.fromEntries(playerScores.map(p => [p.player_id, p]));
+
+      lastRenderArgs = [scores, teamInfo, prevTotal, currentGw, isLive,
+                        selectionMap, playerScoreMap, chipsByTeam, selectionsByTeamGw];
+      render(...lastRenderArgs);
+    } catch (err) {
+      console.error('loadData error:', err);
+      showError(err.message);
+    } finally {
+      // MUST be in `finally`. It used to be the last statement of the `try`,
+      // so a single failed poll (one transient Supabase blip) killed
+      // auto-refresh permanently until the user manually reloaded.
+      scheduleRefresh();
+    }
+  }
+
+  // Each used slot now carries its own GW directly underneath it (the pill
+  // is grey + crossed-out via CSS), so the separate "WC · GW1" summary line
+  // that used to sit below the pips is no longer needed.
+  function buildChipsRow(usedChips, activeChip, currentGw) {
+    const chipOrder = ['wildcard', 'freehit', 'bboost', '3xc'];
+    const chipShort = { wildcard: 'WC', freehit: 'FH', bboost: 'BB', '3xc': 'TC' };
+    // Per-chip colour class — see the chip colour system in the CSS above.
+    const chipCls   = { wildcard: 'chip-wc', freehit: 'chip-fh', bboost: 'chip-bb', '3xc': 'chip-tc' };
+    // Each chip's uses, chronological, so slot i (1st/2nd use) maps to a
+    // specific GW rather than just a count.
+    const usesByName = {};
+    usedChips.forEach(c => (usesByName[c.chip] ||= []).push(c.gw));
+    Object.values(usesByName).forEach(arr => arr.sort((a, b) => a - b));
+
+    const items = [];
+    chipOrder.forEach(name => {
+      const uses = usesByName[name] || [];
+      const isLiveNow = activeChip === name && uses.length && uses[uses.length - 1] === currentGw;
+      for (let i = 1; i <= 1; i++) {   // chips reset at GW20: one use each
+        const usedGw = uses[i - 1];
+        let cls;
+        if (usedGw != null && isLiveNow && i === uses.length) cls = 'chip-live';
+        else if (usedGw != null) cls = 'chip-used';
+        else cls = 'chip-avail';
+        items.push(`
+          <div class="chip-pill-wrap">
+            <span class="chip-pill ${chipCls[name]} ${cls}" title="${chipShort[name]}">${chipShort[name]}</span>
+            ${usedGw != null ? `<span class="chip-pill-gw">GW${usedGw}</span>` : ''}
+          </div>`);
+      }
+    });
+    return `<div class="chips-row">${items.join('')}</div>`;
+  }
+
+  // The squad to diff THIS gw's squad against for "transferred in" badges.
+  // Walks backwards from gw-1, skipping past any Free Hit gw (its squad
+  // reverts the week after, so it's never a valid comparison point) until
+  // it finds a gw that wasn't a Free Hit — Wildcard included, since a
+  // Wildcard squad persists. Handles FH/WC stacked in consecutive GWs by
+  // just continuing to walk back past each Free Hit in turn. Returns null
+  // if it walks off the start of the fetched window (GW1, or no data).
+  function findBaselineSquad(teamId, currentGw, selectionsByTeamGw) {
+    const byGw = selectionsByTeamGw[teamId];
+    if (!byGw) return null;
+    let checkGw = currentGw - 1;
+    while (checkGw >= 1) {
+      const entry = byGw[checkGw];
+      if (!entry) return null;
+      if (entry.chip === 'freehit') { checkGw--; continue; }
+      return entry.squad;
+    }
+    return null;
+  }
+
+  // Count squad players whose fixture hasn't finished yet (upcoming, or live with 0 mins so far)
+  function toPlayCount(squad) {
+    if (!squad || !squad.length) return null;
+    return squad.reduce((count, pid) => {
+      const clubId   = window.playerTeamIds?.[pid];
+      const fixState = window.clubStatus?.[clubId] || 'unknown';
+      if (fixState === 'finished') return count;
+      return count + 1;
+    }, 0);
+  }
+
+  // Mirrors Backend/scoring.py's _valid_formation() exactly — must stay in sync.
+  function validFormation(ids, typeOf) {
+    const counts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    ids.forEach(pid => { counts[typeOf(pid)] = (counts[typeOf(pid)] || 0) + 1; });
+    return counts[1] === 1 && counts[2] >= 3 && counts[3] >= 2 && counts[4] >= 1;
+  }
+
+  // Mirrors Backend/scoring.py's infer_autosubs() exactly — must stay in sync.
+  // Only credits a sub once BOTH the blank starter's and the covering bench
+  // player's own fixtures are finished, so — like the live pending-penalty
+  // floor — a sub shown here is never later reversed as more fixtures resolve.
+  function inferAutoSubs(starterIds, benchIds, typeOf, finishedSet, minsOf) {
+    const xi = starterIds.slice();
+    for (const bpId of benchIds) {
+      if (!finishedSet.has(bpId) || minsOf(bpId) === 0) continue;
+      const bpGk = typeOf(bpId) === 1;
+      for (let i = 0; i < xi.length; i++) {
+        const spId = xi[i];
+        if (!finishedSet.has(spId) || minsOf(spId) > 0) continue;
+        if ((typeOf(spId) === 1) !== bpGk) continue;
+        const test = xi.slice();
+        test[i] = bpId;
+        if (!validFormation(test, typeOf)) continue;
+        xi[i] = bpId;
+        break;
+      }
+    }
+    return xi;
+  }
+
+  function render(scores, teamInfo, prevTotal, gw, isLive,
+                  selectionMap, playerScoreMap, chipsByTeam, selectionsByTeamGw) {
+    document.getElementById('live-badge-wrap').innerHTML = isLive
+      ? `<div class="live-badge"><span class="live-dot"></span>LIVE · GW${gw}</div>`
+      : `<div style="font-size:0.72rem;color:var(--muted)">GW${gw} · Final</div>`;
+
+    const now = new Date();
+    document.getElementById('last-updated').textContent =
+      `Updated ${now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+
+    // A team's GW contribution: once its GW score is provisional (fixtures
+    // done, awaiting FPL's official confirmation) the backend has already
+    // computed the real anti-adjusted score, so use that instead of the raw
+    // live points — this is also what feeds the Total/ranking column below.
+    const gwPtsOf = s => s.anti_gw_pts ?? ((s.fpl_raw_pts ?? 0) + (s.total_pens_gw ?? 0));
+    // 2nd Chance total = running 2C points before this GW + this GW. Computed the
+    // same live or final (anti_total on the row is the main-game total for main teams).
+    const totalOf = s => (prevTotal[s.team_id] ?? 0) + gwPtsOf(s);
+
+    // Standard competition ranking (ties share a rank; e.g. 1,2,2,4) — the
+    // rank number shown never changes with the user's chosen sort column.
+    const rankMap = competitionRank(scores, totalOf);
+    const prevRankMap = competitionRank(
+      scores.filter(s => prevTotal[s.team_id] != null),
+      s => prevTotal[s.team_id]);
+
+    const displayPts = scores.filter(s => !isLateRow(s)).map(gwPtsOf);   // a late-join charge is not a score
+    const best  = displayPts.length ? Math.min(...displayPts) : 0;
+    const worst = displayPts.length ? Math.max(...displayPts) : 0;
+    const avg   = displayPts.length ? (displayPts.reduce((a, b) => a + b, 0) / displayPts.length).toFixed(1) : '0.0';
+
+    // Row display order follows the clicked column header; the rank number
+    // in the "#" column always reflects true Total standings (rankMap above).
+    const sortValue = s => {
+      switch (sortKey) {
+        case 'team':   return (teamInfo[s.team_id]?.team_name || '').toLowerCase();
+        case 'value':  return s.team_value ?? -1;
+        case 'transfers': {
+          const chip = (selectionMap[s.team_id]?.active_chip || s.active_chip || '').toLowerCase();
+          return (chip === 'wildcard' || chip === 'freehit') ? Infinity : (s.transfers_gw ?? -1);
+        }
+        case 'toplay': {
+          const sel = selectionMap[s.team_id];
+          const isBB = (sel?.active_chip || s.active_chip || '').toLowerCase() === 'bboost';
+          return toPlayCount(isBB ? sel?.squad : sel?.squad?.slice(0, 11)) ?? -1;
+        }
+        case 'gwscore': return gwPtsOf(s);
+        case 'rank':
+        case 'total':
+        default:       return totalOf(s);
+      }
+    };
+    const sorted = [...scores].sort((a, b) => {
+      const av = sortValue(a), bv = sortValue(b);
+      return sortDir * (typeof av === 'string' ? av.localeCompare(bv) : av - bv);
+    });
+
+    document.querySelectorAll('#leaderboard thead th[data-key]').forEach(th => {
+      th.classList.toggle('sorted', th.dataset.key === sortKey);
+    });
+
+    // Top-N% Avg GW Score: N = 3 for small leagues (<=30 teams), else floor(10%).
+    // Averages the current-GW score of the N teams currently leading the table.
+    const byRank = [...scores].sort((a, b) => totalOf(a) - totalOf(b));
+    const topN = byRank.length <= 30 ? Math.min(3, byRank.length) : Math.floor(byRank.length * 0.10);
+    const topNPts = byRank.slice(0, topN).map(gwPtsOf);
+    const topNAvg = topNPts.length ? (topNPts.reduce((a, b) => a + b, 0) / topNPts.length).toFixed(1) : '0.0';
+
+    // Chips played THIS gameweek. Prefer the selection's active_chip (locked
+    // in at the deadline) over the gw_scores row's — gw_scores.active_chip
+    // only lands once recalc_scores has scored that team, so counting off it
+    // alone makes this pill (and the sort/filter that key off the same value)
+    // undercount for as long as any team has yet to have a fixture start.
+    const CHIP_PILL = [
+      { key: 'wildcard', label: 'WC', cls: 'chip-wc' },
+      { key: 'freehit',  label: 'FH', cls: 'chip-fh' },
+      { key: 'bboost',   label: 'BB', cls: 'chip-bb' },
+      { key: '3xc',      label: 'TC', cls: 'chip-tc' },
+    ];
+    const chipTally = Object.fromEntries(CHIP_PILL.map(c => [c.key, 0]));
+    scores.forEach(sc => {
+      const c = (selectionMap[sc.team_id]?.active_chip || sc.active_chip || '').toLowerCase();
+      if (c in chipTally) chipTally[c]++;
+    });
+    const chipsActive = CHIP_PILL.reduce((a, c) => a + chipTally[c.key], 0);
+    // Reset a filter that's no longer valid for this GW (e.g. switched to a
+    // GW where nobody played that chip) rather than silently showing nothing.
+    if (chipFilter && !chipTally[chipFilter]) chipFilter = null;
+    const chipBreakdown = CHIP_PILL.filter(c => chipTally[c.key] > 0)
+      .map(c => `<span class="chip-tag ${c.cls}${chipFilter === c.key ? ' active' : ''}" data-chip="${c.key}" title="Click to show only ${c.label} teams">${chipTally[c.key]} ${c.label}</span>`)
+      .join(' ') || '<span style="opacity:.6">none</span>';
+    const chipClearHtml = chipFilter
+      ? `<button type="button" class="chip-clear-btn">✕ clear</button>` : '';
+
+    document.getElementById('gw-bar').innerHTML = `
+      <div class="gw-pills">
+        <div class="gw-pill"><strong>${scores.length}</strong>Teams</div>
+        <div class="gw-pill"><strong>${best}</strong>Best GW score</div>
+        <div class="gw-pill"><strong>${worst}</strong>Worst GW score</div>
+        <div class="gw-pill"><strong>${avg}</strong>GW average</div>
+        <div class="gw-pill"><strong>${topNAvg}</strong>Top ${topN} Avg GW Score</div>
+        <div class="gw-pill" title="Chips played by this table's teams in GW${gw} — click a count to filter the table">
+          <strong>${chipsActive}</strong>Chips active &middot; ${chipBreakdown}${chipClearHtml}
+        </div>
+      </div>
+    `;
+    // Rendered into a FIXED slot in the header (under the updated time) rather
+    // than inside the stats bar, so it never shifts around as pills reflow —
+    // which is what made it jump on mobile.
+    document.getElementById('gw-picker').innerHTML = `
+      <label for="gw-select">View</label>
+      <select class="gw-select" id="gw-select">
+        ${Array.from({length: Math.max(0, (latestGw || gw) - START_GW + 1)}, (_, i) => i + START_GW).reverse().map(n =>
+          `<option value="${n}"${n === gw ? ' selected' : ''}>GW${n}${n === latestGw ? ' (live)' : ''}</option>`
+        ).join('')}
+      </select>
+      ${viewGw !== null && viewGw !== latestGw
+        ? '<div class="gw-past-note">past GW — not auto-refreshing</div>' : ''}
+    `;
+    document.getElementById('gw-select')
+      .addEventListener('change', e => setViewGw(parseInt(e.target.value, 10)));
+
+    // GW Pre-Pens, GW Penalty Pts and Provisional GW Score used to be three
+    // separate columns; now it's one "GW Score" column — the score (pre-pens
+    // + any penalty), with the penalty itself annotated underneath in
+    // brackets when one applies, e.g. "28" over "(+9 pen)".
+    const gwScoreHead = document.getElementById('gw-score-header');
+    const totHead     = document.getElementById('total-header');
+
+    const subNote = 'Auto-subs ARE included, applied progressively as each fixture finishes — '
+                  + 'a blank starter only counts once the bench player who could replace them has played.';
+
+    const penNote = isLive
+      ? 'Anti penalties confirmed SO FAR this GW are shown in brackets underneath. Bank and '
+      + 'transfer-hit penalties apply immediately; inactive-player and captain/vice penalties are '
+      + 'only added once the relevant fixtures have finished, so this can still rise.'
+      : 'Final anti penalties for the gameweek, shown in brackets underneath where they apply.';
+
+    // "Provisional" while the GW can still move, "GW Score" once nothing about
+    // it can change any more. Forced <br> (not just th.tight's white-space:
+    // normal) because with the table now at width:auto, the auto-layout
+    // algorithm will happily widen the column to fit "Provisional GW Score"
+    // on one line rather than wrap it on its own.
+    gwScoreHead.innerHTML = isLive ? 'Provisional<br>GW Score' : 'GW Score';
+    gwScoreHead.title = 'Raw FPL score for the gameweek, plus any anti penalty. ' + penNote + ' ' + subNote
+      + (isLive
+        ? ' Still LIVE — will keep changing as penalties confirm and players finish. Rows marked ~ '
+          + 'have all their fixtures done and are awaiting official confirmation from FPL.'
+        : ' Final for the gameweek.');
+
+    totHead.textContent = 'Total';
+    totHead.title = isLive
+      ? 'Running season total: previous total plus the Provisional GW Score on the left.'
+      : 'Season anti total, penalties and auto-subs included.';
+
+    const tbody = document.getElementById('tbody');
+    tbody.innerHTML = '';
+
+    // Filtering (chip and search) only changes which rows are DRAWN —
+    // rank/best/worst/avg above stay computed on the full table, same as
+    // sort already leaves rank alone.
+    let displayRows = chipFilter
+      ? sorted.filter(s => (selectionMap[s.team_id]?.active_chip || s.active_chip || '').toLowerCase() === chipFilter)
+      : sorted;
+    if (searchQuery) {
+      displayRows = displayRows.filter(s => {
+        const info = teamInfo[s.team_id] || {};
+        if ((info.team_name || '').toLowerCase().includes(searchQuery)) return true;
+        if ((info.manager   || '').toLowerCase().includes(searchQuery)) return true;
+        // Player names — this GW's squad (bench included), same scope as the
+        // rest of the page. Doesn't search ownership history.
+        const squad = selectionMap[s.team_id]?.squad || [];
+        return squad.some(pid => (window.playerNames?.[pid] || '').toLowerCase().includes(searchQuery));
+      });
+    }
+
+    if (!displayRows.length) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">
+        No teams match${searchQuery ? ` "${searchQuery}"` : ' this filter'}.
+      </td></tr>`;
+    }
+
+    displayRows.forEach((s) => {
+      const info       = teamInfo[s.team_id] || {};
+      const pos        = rankMap.rank(s);
+      const posTied    = rankMap.tied(s);
+      const prevPos    = prevRankMap.rank(s);
+      const move       = prevPos ? prevPos - pos : 0;
+      const selection  = selectionMap[s.team_id];
+      // Prefer the selection's active_chip (locked in at the deadline) over
+      // the gw_scores row's (s.active_chip), which only lands once
+      // recalc_scores has scored this team — otherwise every chip pip looks
+      // "unplayed" until that team's first fixture kicks off.
+      const activeChip = (selection?.active_chip || s.active_chip || '').toLowerCase();
+      const hasPens    = s.total_pens_gw > 0;
+      const entry      = entryByTeam[s.team_id];
+      const isExpanded = expandedTeam === s.team_id;
+      const prevTot    = prevTotal[s.team_id];
+      const prevSquad  = findBaselineSquad(s.team_id, gw, selectionsByTeamGw);
+
+      const toPlay = toPlayCount(
+        activeChip.toLowerCase() === 'bboost' ? selection?.squad : selection?.squad?.slice(0, 11)
+      );
+      const toPlayHtml = toPlay == null ? '—'
+        : `<span class="to-play-cell ${toPlay > 0 ? 'has-some' : ''}">${toPlay} to play</span>`;
+
+      const isProvisional = isLive && !!s.is_provisional;
+      // Only show the "~" while this team still has a starter left to play —
+      // once their own XI is all done, the GW-wide is_provisional flag (waiting
+      // on FPL's official confirmation) shouldn't keep offsetting this row.
+      const showProvBadge = isProvisional && (toPlay == null || toPlay > 0);
+      const provBadge = '<span title="Provisional — awaiting FPL official confirmation" style="font-size:9px;color:var(--muted);vertical-align:super;margin-left:2px">~</span>';
+      // GW Provisional Score = GW Pre-Pens + GW Penalty Pts, always — see the
+      // gwPtsOf comment above for why no live/finished branch is needed here.
+      const provScore   = gwPtsOf(s);
+      const displayProv = showProvBadge ? `${provScore}${provBadge}` : provScore;
+      const displayTot = (prevTot ?? 0) + gwPtsOf(s);
+
+      const moveStr = move > 0
+        ? `<span style="color:var(--good);font-size:0.65rem"> ▲${move}</span>`
+        : move < 0
+        ? `<span style="color:var(--accent);font-size:0.65rem"> ▼${Math.abs(move)}</span>`
+        : '';
+
+      const chipsHtml   = buildChipsRow(chipsByTeam[s.team_id] || [], activeChip, gw);
+      const badges      = window.weeklyBadges?.[s.team_id];
+      const provBadges  = window.provisionalBadges?.[s.team_id];
+      const confirmedBadgeHtml = badges
+        ? `${badges.stars > 0 ? `<span title="Lowest score of the week ×${badges.stars}">${'⭐'.repeat(badges.stars)}</span>` : ''}${badges.circles > 0 ? `<span title="Highest score of the week ×${badges.circles}">${'⚫'.repeat(badges.circles)}</span>` : ''}`
+        : '';
+      const provisionalBadgeHtml = provBadges
+        ? `${provBadges.star ? `<span class="badge-provisional" title="Provisional — lowest score this week, not yet confirmed">⭐</span>` : ''}${provBadges.circle ? `<span class="badge-provisional" title="Provisional — highest score this week, not yet confirmed">⚫</span>` : ''}`
+        : '';
+      const badgeHtml = confirmedBadgeHtml + provisionalBadgeHtml;
+
+      const tr = document.createElement('tr');
+      tr.className = `team-row${isExpanded ? ' expanded' : ''}`;
+      tr.innerHTML = `
+        <td class="pos ${pos <= 3 ? 'top3' : ''}">${posTied ? '=' : ''}${pos}${moveStr}</td>
+        <td>
+          <div class="team-name">
+            <a href="https://fantasy.premierleague.com/entry/${s.team_id}/event/${gw}"
+               target="_blank" rel="noopener"
+               style="color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)"
+               onclick="event.stopPropagation()">${info.team_name || s.team_id}</a>
+            ${badgeHtml ? `<span style="font-size:0.7rem;margin-left:4px">${badgeHtml}</span>` : ''}
+            ${entry?.late_gws > 0 ? `<span class="late-badge" title="Joined late: team created for GW${entry.started_event}, so +${entry.late_pen_pts} pts for the ${entry.late_gws} GW${entry.late_gws > 1 ? 's' : ''} missed">&#x23F1;</span>` : ''}
+          </div>
+          <div class="manager-name">${info.manager || ''}</div>
+          ${chipsHtml}
+        </td>
+        <td class="r tight">
+          <div class="gw-pts">${displayProv}</div>
+          ${isLateRow(s) ? `<div class="pen-inline">(late join)</div>` : hasPens ? `<div class="pen-inline">(+${s.total_pens_gw} pen)</div>` : ''}
+        </td>
+        <td class="r total-pts total-col">${displayTot}</td>
+        <td class="r tight">${toPlayHtml}</td>
+        <td class="r tight">${(activeChip === 'wildcard' || activeChip === 'freehit')
+          ? '<span title="Unlimited transfers — chip played">∞</span>'
+          : (s.transfers_gw ?? '—')}</td>
+        <td class="r tight">${s.team_value != null ? `£${(s.team_value / 10).toFixed(1)}m` : '—'}</td>
+        <td class="tight team-actions-cell">
+          <button type="button" class="team-action-btn see-players-btn">See team</button>
+          <a href="team_history.html?team_id=${s.team_id}&sc=1" class="team-action-btn gw-history-btn" onclick="event.stopPropagation()">GW History</a>
+        </td>
+      `;
+      tr.addEventListener('click', () => toggleExpand(s.team_id));
+      tr.querySelector('.see-players-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleExpand(s.team_id);
+      });
+      tbody.appendChild(tr);
+
+      let squadHtml = '';
+      if (selection?.squad?.length) {
+        const captainId = selection.captain_id;
+        const viceId = selection.vice_captain_id;
+
+        // Auto-subs: only meaningful outside Bench Boost (where all 15 count as-is).
+        const starterIds = selection.squad.slice(0, 11);
+        const benchIds   = selection.squad.slice(11);
+        const posTypeOf  = (pid) => ({ GKP: 1, DEF: 2, MID: 3, FWD: 4 }[window.playerPositions?.[pid]] || 3);
+        const finishedSet = new Set(selection.squad.filter(pid =>
+          window.clubStatus?.[window.playerTeamIds?.[pid]] === 'finished'));
+        const minsOf = (pid) => playerScoreMap[pid]?.minutes ?? 0;
+
+        const subbedOutIds = new Set();
+        const subbedInIds  = new Set();
+        if (activeChip !== 'bboost') {
+          const effectiveXi = inferAutoSubs(starterIds, benchIds, posTypeOf, finishedSet, minsOf);
+          starterIds.forEach(pid => { if (!effectiveXi.includes(pid)) subbedOutIds.add(pid); });
+          effectiveXi.forEach(pid => { if (!starterIds.includes(pid)) subbedInIds.add(pid); });
+        }
+
+        // "Transferred in" tag — suppressed on Wildcard/Free Hit, where almost
+        // the whole squad is technically new and tagging all 15 would be
+        // noise rather than signal (the chip tag already says "rebuilt").
+        const isWcOrFh = activeChip === 'wildcard' || activeChip === 'freehit';
+        const newInIds = (!isWcOrFh && prevSquad)
+          ? new Set(selection.squad.filter(pid => !prevSquad.includes(pid)))
+          : new Set();
+
+        const renderPlayer = (pid, i, isStarter) => {
+          const isCap = pid === captainId;
+          const isVice = pid === viceId;
+          const p = playerScoreMap[pid] || {};
+          const name = (window.playerNames && window.playerNames[pid]) || `#${pid}`;
+          const posShort = (window.playerPositions && window.playerPositions[pid]) || '';
+          const club = (window.playerTeams && window.playerTeams[pid]) || '';
+          const clubId = window.playerTeamIds?.[pid];
+          const fixState = window.clubStatus?.[clubId] || 'unknown';
+          // Captain multiplier isn't stored pre-applied in Supabase — base_pts/anti_pts
+          // are always the player's raw single score, so it's applied here for display.
+          const capMult = isCap ? (activeChip === '3xc' ? 3 : 2) : 1;
+          const tag = isCap ? `(C×${capMult})` : isVice ? '(V)' : '';
+          const inTag = newInIds.has(pid)
+            ? '<span class="player-tag-in" title="Transferred in since last GW">IN</span>' : '';
+          const rawPts   = p.base_pts != null ? p.base_pts : null;
+          const rawAnti  = p.anti_pts != null ? p.anti_pts : null;
+          // anti_pts = base_pts + a flat +9 if the player blanked — multiply only the
+          // base portion, then re-add that flat penalty untouched.
+          const penaltyPortion = (rawAnti != null && rawPts != null) ? (rawAnti - rawPts) : 0;
+          const pts     = rawPts  != null ? rawPts * capMult : '—';
+          const antiPts = rawAnti != null ? (rawPts * capMult) + penaltyPortion : '—';
+          const mins = p.minutes != null ? p.minutes : '—';
+          const inactive = p.minutes === 0;
+          const cost = window.playerCosts?.[pid];
+          const costStr = cost != null ? `£${(cost / 10).toFixed(1)}m` : '—';
+          let fixIcon = '';
+          if (fixState === 'finished')      fixIcon = '<span class="fix-icon done" title="Fixture finished">✓</span>';
+          else if (fixState === 'live')     fixIcon = '<span class="fix-icon live" title="Fixture in play">●</span>';
+          else if (fixState === 'upcoming') fixIcon = '<span class="fix-icon upc"  title="Yet to play">?</span>';
+          const autoSubIcon = subbedOutIds.has(pid)
+            ? '<span class="autosub-icon out" title="Auto-subbed out">▼</span>'
+            : subbedInIds.has(pid)
+            ? '<span class="autosub-icon in" title="Auto-subbed in">▲</span>'
+            : '';
+          return `
+            <div class="player-row ${isStarter ? '' : 'bench'} ${inactive ? 'inactive' : ''}">
+              <span class="player-pos">${posShort || (isStarter ? i+1 : 'B')}</span>
+              <span class="player-name">${fixIcon}${autoSubIcon} ${name}
+                ${club ? `<span class="player-club">${club}</span>` : ''}
+                ${tag ? `<span class="player-tag">${tag}</span>` : ''}
+                ${inTag}
+              </span>
+              <span class="player-mins">${mins}'</span>
+              <span class="player-pts">${pts}</span>
+              <span class="player-anti">${antiPts}</span>
+              <span class="player-cost">${costStr}</span>
+            </div>
+          `;
+        };
+
+        const starterRows = selection.squad.slice(0, 11).map((pid, i) => renderPlayer(pid, i, true)).join('');
+        const benchRows   = selection.squad.slice(11).map((pid, i) => renderPlayer(pid, i, false)).join('');
+        squadHtml = `
+          <div class="squad-section">
+            <div class="squad-header">
+              <span>Squad (GW${gw})</span>
+              <span class="squad-legend" title="&#9650; auto-subbed in, &#9660; auto-subbed out — both already counted in the score above">&#9650;&#9660; auto-subs applied &middot; mins · pts · anti · cost</span>
+            </div>
+            ${starterRows}
+            <div class="bench-divider">Bench</div>
+            ${benchRows}
+          </div>
+        `;
+      }
+
+      const penPrefix = isLive ? 'Penalty Pts: ' : '';
+      const detailTr = document.createElement('tr');
+      detailTr.className = 'detail-row';
+      detailTr.style.display = isExpanded ? '' : 'none';
+      detailTr.innerHTML = `
+        <td colspan="8">
+          <div class="detail-inner">
+            ${detailItem('Prev Total', prevTot ?? '—', false, false, 'Season total going into this gameweek')}
+            ${detailItem(penPrefix + 'Transfer Hits', s.hit_pts || 0, s.hit_pts > 0)}
+            ${detailItem('Bank', s.bank != null ? `£${(s.bank / 10).toFixed(1)}m` : '—', false, s.bank_pen)}
+            ${detailItem(penPrefix + 'Bank Pen', s.bank_pen_pts || 0, s.bank_pen_pts > 0)}
+            ${detailItem('Inactive Players', s.inactive_count ?? '—')}
+            ${detailItem(penPrefix + 'Inactive Pen', s.inactive_pen_pts || 0, s.inactive_pen_pts > 0)}
+            ${detailItem(penPrefix + 'C/VC Pen', s.cvc_pen_pts || 0, s.cvc_pen_pts > 0)}
+            ${detailItem(penPrefix + 'Chip Pen', s.chip_pen_pts || 0, s.chip_pen_pts > 0)}
+            ${isLateRow(s) ? detailItem('Late Join Pen', s.late_pen_pts || LATE_PEN_PER_GW, true, false, 'Flat charge for a 2nd Chance gameweek missed before this team was created') : ''}
+            ${s.unused_chips?.length ? detailItem('Unused Chips', s.unused_chips.join(', '), true) : ''}
+          </div>
+          ${squadHtml}
+        </td>
+      `;
+      tbody.appendChild(detailTr);
+    });
+
+    document.getElementById('state-msg').style.display = 'none';
+    document.getElementById('leaderboard').style.display = '';
+  }
+
+  function detailItem(label, value, isPen = false, isWarn = false, tip = '') {
+    const cls = (isPen || isWarn) ? 'pen' : value === 0 ? 'ok' : '';
+    const t = tip ? ` title="${tip}"` : '';
+    return `<div class="detail-item"${t}><span class="detail-label">${label}</span><span class="detail-value ${cls}">${value}</span></div>`;
+  }
+
+  function toggleExpand(teamId) {
+    expandedTeam = (expandedTeam === teamId) ? null : teamId;
+    loadData();
+  }
+
+  function scheduleRefresh() {
+    clearTimeout(refreshTimer);
+    // A finished GW never changes — polling it every 2 min is pure waste.
+    if (viewGw !== null && latestGw !== null && viewGw !== latestGw) return;
+    refreshTimer = setTimeout(loadData, REFRESH_MS);
+  }
+
+  function showError(msg) {
+    document.getElementById('state-msg').innerHTML = `
+      Failed to load data<br>
+      <span style="font-size:0.75rem">${msg}</span>
+    `;
+    document.getElementById('state-msg').style.display = '';
+    document.getElementById('leaderboard').style.display = 'none';
+  }
+
+  loadData();
+</script>
+</body>
+</html>

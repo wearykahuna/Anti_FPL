@@ -19,6 +19,8 @@ Usage:
     python run_task.py score_new_team --team 5388975
     python run_task.py score_new_team --league 400754        # bulk-backfill a whole FPL league
     python run_task.py create_mini_league --league 795730 --invite-code KINGANTI2627
+    python run_task.py enrol_second_chance [--dry-run]
+    python run_task.py score_second_chance [--team ID] [--apply]   # --apply = rescore every GW
     python run_task.py snapshot
 
 Exit code propagates from the task itself (0 success, 1 failure).
@@ -75,6 +77,14 @@ def _task_create_mini_league(args):
         return 1
     return run(args.league, args.invite_code, args.season or DEFAULT_SEASON,
                args.name, args.admin_code, args.admin_team_id)
+
+def _task_enrol_second_chance(args):
+    from tasks.enrol_second_chance import run
+    return run(dry_run=args.dry_run)
+
+def _task_score_second_chance(args):
+    from tasks.score_second_chance import run
+    return run(only_team=args.team, apply_all=args.apply)
 
 def _task_snapshot(args):
     # snapshot.py::main() calls parse_args() internally; clear argv so it
@@ -165,6 +175,8 @@ TASKS = {
     "scheduler":         _task_scheduler,
     "score_new_team":    _task_score_new_team,
     "snapshot":          _task_snapshot,
+    "enrol_second_chance": _task_enrol_second_chance,
+    "score_second_chance": _task_score_second_chance,
 }
 
 
@@ -187,6 +199,8 @@ def main() -> int:
     parser.add_argument("--gw-to",   type=int, dest="gw_to",   help="End GW (defaults to --gw-from)")
     parser.add_argument("--recalc-fpl-raw", action="store_true", dest="recalc_fpl_raw",
                         help="recalc_gw: recompute fpl_raw from player_gw_scores")
+    parser.add_argument("--dry-run", action="store_true", dest="dry_run",
+                        help="enrol_second_chance: report only, write nothing")
     parser.add_argument("--apply", action="store_true",
                         help="repair_bank: commit changes (default is a dry run)")
     parser.add_argument("--also-fpl-fields", action="store_true", dest="also_fpl_fields",

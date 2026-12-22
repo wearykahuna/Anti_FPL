@@ -27,6 +27,8 @@ on:
           - backfill_transfers
           - score_new_team
           - create_mini_league
+          - enrol_second_chance
+          - score_second_chance
           # Read-only / dry-run-by-default. Both need --apply or --league to do
           # anything meaningful, and neither takes that from here, so from
           # Actions they are safe to run. purge_teams is deliberately NOT

@@ -257,3 +257,27 @@ that blends into the page), used at ~40px header height on every page.
 (`.github/workflows/deploy_pages.yml`, triggers on any `*.html` push).
 No build step. `index.html` is the site homepage.
 URL pattern: `https://{username}.github.io/{repo}/`.
+
+
+---
+
+## 10. 2nd Chance antifpl (GW20 → GW38)
+
+A second, 0-points-start table. Rules: `rules.html#second-chance`; constants:
+`Backend/second_chance.py`; SQL: `Backend/sql/second_chance.sql`.
+
+- **Entry list:** `second_chance_entries`, written only by `tasks/enrol_second_chance.py`.
+  Auto-enrols eligible teams from league 400754 (frozen at the GW20 deadline, honours
+  `excluded_teams.txt`) and everyone in league 2537440 with `started_event <= 24`
+  (joining overrides the exclusion list). Late joiners (first GW 21-24) get 99 pts per
+  missed GW.
+- **Scores:** `scored_in='main'` teams reuse their existing `gw_scores` rows for GW>=20 — no
+  extra work anywhere. `scored_in='2c'` teams (newcomers, purged-and-rejoined) are scored by
+  `tasks/score_second_chance.py` under the **separate season key `<season>-2C`**, so they can
+  never leak into main-game pages or rankings (see `purge_teams.py` for why). Late-join
+  charges are flat rows in that season with `gw_scores.late_pen_pts = 99`.
+- **Not in the live loop:** `.github/workflows/second_chance.yml` runs enrol + score every
+  ~15 min on its own; `live.yml` / the scheduler are untouched.
+- **Frontend:** `second_chance.html` (holding page before GW20, then an `index.html` clone);
+  `team_history.html?team_id=X&sc=1` is the GW-by-GW view. 2nd Chance totals are computed
+  client-side as sum(anti_gw_pts, GW>=20) — never read `anti_total` for 2C.
