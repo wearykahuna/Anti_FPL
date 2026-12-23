@@ -288,10 +288,6 @@
     The leaderboard will appear here once GW20 kicks off.
   </div>
 
-  <div class="keyfacts">
-    <div class="fact late"><strong>GW24</strong>Last gameweek you can join. Teams created after GW20 get <b>+99 pts per GW missed</b> (11 players &times; 9 pts, as if you'd fielded no one).</div>
-  </div>
-
   <h2>How to take part</h2>
   <div class="paths">
     <div class="rule-card path" style="display:block">
@@ -308,6 +304,10 @@
       </ol>
       <a class="cta" href="https://fantasy.premierleague.com/leagues/auto-join/ifox1z" target="_blank" rel="noopener">Join the 2nd Chance league &rarr;</a>
     </div>
+  </div>
+
+  <div class="keyfacts" style="margin:20px 0 0">
+    <div class="fact late"><strong>Joining late has a penalty</strong>Teams created after GW20 get <b>+99 pts for every GW missed</b> (11 players &times; 9 pts, as if you'd fielded no one).</div>
   </div>
 </div>
 </div>
@@ -557,16 +557,32 @@
         showError('No teams enrolled yet.');
         return;
       }
-      const teamRows = await sbFetchAll('teams',
-        `season=${SEASON_IN}&team_id=in.(${teamIdList.join(',')})&select=team_id,season,manager,team_name`);
-      const teams = keepRows(teamRows);
+      // One parallel batch (was ~10 sequential round trips).
+      const S = encodeURIComponent(SEASON);
+      const ids = teamIdList.join(',');
+      const completedGw = isLive ? currentGw - 1 : currentGw;   // finished GWs: previous totals AND badges
+      const LOOKBACK_GWS = 8;      // enough history to walk past stacked Free Hits (see findBaselineSquad)
+      const lookbackFrom = Math.max(1, currentGw - LOOKBACK_GWS);
+      const [teamRows, scoresRaw, finishedRows, selectionsRaw, prevSelRaw, allPlayers, fixtures, chipsRaw] = await Promise.all([
+        sbFetchAll('teams', `season=${SEASON_IN}&team_id=in.(${ids})&select=team_id,season,manager,team_name`),
+        sbFetch('gw_scores', `season=${SEASON_IN}&gw=eq.${currentGw}&team_id=in.(${ids})&select=*&limit=2000`),
+        loadFinishedRows(completedGw, teamIdList),
+        sbFetch('team_gw_selections', `season=${SEASON_IN}&gw=eq.${currentGw}&team_id=in.(${ids})&select=*&limit=2000`),
+        currentGw > 1
+          ? sbFetch('team_gw_selections', `season=${SEASON_IN}&gw=gte.${lookbackFrom}&gw=lte.${currentGw - 1}&team_id=in.(${ids})&select=team_id,season,gw,squad,active_chip&limit=5000`)
+          : Promise.resolve([]),
+        window.playerNames ? Promise.resolve(null)
+          : sbFetch('players', `season=eq.${S}&select=player_id,web_name,position,team_short,team_id,now_cost&limit=1000`),
+        sbFetch('fixtures', `season=eq.${S}&gw=eq.${currentGw}&select=*`),
+        // Chips reset at GW20, so only chips played in the 2nd Chance window count.
+        sbFetch('gw_scores', `season=${SEASON_IN}&gw=gte.${START_GW}&team_id=in.(${ids})&active_chip=neq.&select=team_id,season,gw,active_chip&limit=5000`),
+      ]);
+      const teams      = keepRows(teamRows);
+      const scores     = keepRows(scoresRaw);
+      const selections = keepRows(selectionsRaw);
+      const prevSelections = keepRows(prevSelRaw);
+      const chipsRows  = keepRows(chipsRaw);
 
-      const scores = keepRows(await sbFetch('gw_scores',
-        `season=${SEASON_IN}&gw=eq.${currentGw}&team_id=in.(${teamIdList.join(',')})&select=*&limit=2000`));
-
-      // Finished GWs only (START_GW..completed): feeds previous totals AND badges.
-      const completedGw = isLive ? currentGw - 1 : currentGw;
-      const finishedRows = await loadFinishedRows(completedGw, teamIdList);
       window.weeklyBadges = computeWeeklyBadges(finishedRows);
       window.provisionalBadges = computeProvisionalBadges(scores, isLive);
       // Running total going INTO currentGw (2nd Chance points only, GW20 onward).
@@ -576,22 +592,6 @@
         ? teamIdList.map(id => ({ team_id: id, anti_total: cumPrev[id] ?? 0 }))
         : [];
 
-      const selections = keepRows(await sbFetch('team_gw_selections',
-        `season=${SEASON_IN}&gw=eq.${currentGw}&team_id=in.(${teamIdList.join(',')})&select=*&limit=2000`));
-
-      // A window of previous squads — enough to diff for "transferred in"
-      // badges. Just gw-1 isn't enough: Free Hit's squad REVERTS the GW
-      // after (unlike Wildcard, which persists), so if last GW was a Free
-      // Hit, diffing against it makes almost the whole reverted squad look
-      // "new". Fetching a few GWs back lets findBaselineSquad() (below)
-      // walk past any number of consecutive Free Hits to the last squad
-      // that actually persists, even if FH/WC end up stacked back-to-back.
-      const LOOKBACK_GWS = 8;
-      const lookbackFrom = Math.max(1, currentGw - LOOKBACK_GWS);
-      const prevSelections = currentGw > 1
-        ? keepRows(await sbFetch('team_gw_selections',
-            `season=${SEASON_IN}&gw=gte.${lookbackFrom}&gw=lte.${currentGw - 1}&team_id=in.(${teamIdList.join(',')})&select=team_id,season,gw,squad,active_chip&limit=5000`))
-        : [];
       const selectionsByTeamGw = {};
       prevSelections.forEach(s => {
         (selectionsByTeamGw[s.team_id] ||= {})[s.gw] =
@@ -602,12 +602,10 @@
       selections.forEach(s => (s.squad || []).forEach(pid => playerIds.add(pid)));
       const playerScores = playerIds.size
         ? await sbFetch('player_gw_scores',
-            `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&player_id=in.(${[...playerIds].join(',')})&select=*`)
+            `season=eq.${S}&gw=eq.${currentGw}&player_id=in.(${[...playerIds].join(',')})&select=*`)
         : [];
 
-      if (!window.playerNames) {
-        const allPlayers = await sbFetch('players',
-          `season=eq.${encodeURIComponent(SEASON)}&select=player_id,web_name,position,team_short,team_id,now_cost&limit=1000`);
+      if (allPlayers) {
         window.playerNames = Object.fromEntries(allPlayers.map(p => [p.player_id, p.web_name]));
         window.playerPositions = Object.fromEntries(allPlayers.map(p => [p.player_id, p.position]));
         window.playerTeams = Object.fromEntries(allPlayers.map(p => [p.player_id, p.team_short]));
@@ -615,9 +613,6 @@
         window.playerCosts = Object.fromEntries(allPlayers.map(p => [p.player_id, p.now_cost]));
       }
 
-      // Fixtures for the current GW
-      const fixtures = await sbFetch('fixtures',
-        `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&select=*`);
       const clubStatus = {};
       fixtures.forEach(f => {
         let st;
@@ -629,12 +624,6 @@
       });
       window.clubStatus = clubStatus;
 
-      const tids = scores.map(s => s.team_id);
-      // Chips reset at GW20, so only chips played in the 2nd Chance window count.
-      const chipsRows = tids.length
-        ? keepRows(await sbFetch('gw_scores',
-            `season=${SEASON_IN}&gw=gte.${START_GW}&team_id=in.(${tids.join(',')})&active_chip=neq.&select=team_id,season,gw,active_chip&limit=5000`))
-        : [];
       const chipsByTeam = {};
       chipsRows.forEach(r => {
         if (!chipsByTeam[r.team_id]) chipsByTeam[r.team_id] = [];

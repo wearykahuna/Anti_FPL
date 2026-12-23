@@ -5,7 +5,7 @@ name: 2nd Chance
 #
 #   enrol : builds second_chance_entries (Backend/tasks/enrol_second_chance.py).
 #           Freezes the auto-enrol list at the GW20 deadline and stops taking
-#           late joiners after GW24, so it becomes a no-op on its own.
+#           late joiners, which stay open all season.
 #   score : scores the 2nd Chance teams that have no main-game rows
 #           (Backend/tasks/score_second_chance.py). Self-gating: it exits in a
 #           few seconds when there is nothing to do, and in steady state makes

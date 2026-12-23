@@ -562,55 +562,47 @@
       const memberIds = members.map(m => m.team_id);
       if (!memberIds.length) { showError('No members in mini-league'); return; }
 
-      // Teams (eligible only, filtered to mini-league members)
-      const teams = await sbFetch('teams',
-        `season=eq.${encodeURIComponent(SEASON)}&eligible=eq.true&team_id=in.(${memberIds.join(',')})&select=team_id,manager,team_name`);
-
-      // GW scores
-      const scores = await sbFetch('gw_scores',
-        `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&team_id=in.(${memberIds.join(',')})&select=*`);
-
-      // Previous GW for delta/prevTotal
-      const prevScores = currentGw > 1
-        ? await sbFetch('gw_scores',
-            `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw - 1}&team_id=in.(${memberIds.join(',')})&select=team_id,cumulative_standing,anti_total`)
-        : [];
-
-      // Selections for this GW
-      const selections = await sbFetch('team_gw_selections',
-        `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&team_id=in.(${memberIds.join(',')})&select=*`);
-
-      // A window of previous squads — enough to diff for "transferred in"
-      // badges. Just gw-1 isn't enough: Free Hit's squad REVERTS the GW
-      // after (unlike Wildcard, which persists), so if last GW was a Free
-      // Hit, diffing against it makes almost the whole reverted squad look
-      // "new". Fetching a few GWs back lets findBaselineSquad() (below)
-      // walk past any number of consecutive Free Hits to the last squad
-      // that actually persists, even if FH/WC end up stacked back-to-back.
-      const LOOKBACK_GWS = 8;
+      // One parallel batch (was ~10 sequential round trips).
+      const S = encodeURIComponent(SEASON);
+      const ids = memberIds.join(',');
+      const LOOKBACK_GWS = 8;      // enough history to walk past stacked Free Hits (see findBaselineSquad)
       const lookbackFrom = Math.max(1, currentGw - LOOKBACK_GWS);
-      const prevSelections = currentGw > 1
-        ? await sbFetch('team_gw_selections',
-            `season=eq.${encodeURIComponent(SEASON)}&gw=gte.${lookbackFrom}&gw=lte.${currentGw - 1}&team_id=in.(${memberIds.join(',')})&select=team_id,gw,squad,active_chip&limit=5000`)
-        : [];
+      const [teams, scores, prevScores, selections, prevSelections, allPlayers, fixtures, chipsRows] = await Promise.all([
+        sbFetch('teams', `season=eq.${S}&eligible=eq.true&team_id=in.(${ids})&select=team_id,manager,team_name`),
+        sbFetch('gw_scores', `season=eq.${S}&gw=eq.${currentGw}&team_id=in.(${ids})&select=*`),
+        currentGw > 1
+          ? sbFetch('gw_scores', `season=eq.${S}&gw=eq.${currentGw - 1}&team_id=in.(${ids})&select=team_id,cumulative_standing,anti_total`)
+          : Promise.resolve([]),
+        sbFetch('team_gw_selections', `season=eq.${S}&gw=eq.${currentGw}&team_id=in.(${ids})&select=*`),
+        currentGw > 1
+          ? sbFetch('team_gw_selections', `season=eq.${S}&gw=gte.${lookbackFrom}&gw=lte.${currentGw - 1}&team_id=in.(${ids})&select=team_id,gw,squad,active_chip&limit=5000`)
+          : Promise.resolve([]),
+        window.playerNames ? Promise.resolve(null)
+          : sbFetch('players', `season=eq.${S}&select=player_id,web_name,position,team_short,team_id,now_cost`),
+        sbFetch('fixtures', `season=eq.${S}&gw=eq.${currentGw}&select=*`),
+        sbFetch('gw_scores', `season=eq.${S}&team_id=in.(${ids})&active_chip=neq.&select=team_id,gw,active_chip`),
+      ]);
       const selectionsByTeamGw = {};
       prevSelections.forEach(s => {
         (selectionsByTeamGw[s.team_id] ||= {})[s.gw] =
           { squad: s.squad || [], chip: (s.active_chip || '').toLowerCase() };
       });
 
-      // Player IDs from squads → fetch their GW scores
+      // Player scores depend on the squads; badges + overall ranks are independent.
       const playerIds = new Set();
       selections.forEach(s => (s.squad || []).forEach(pid => playerIds.add(pid)));
-      const playerScores = playerIds.size
-        ? await sbFetch('player_gw_scores',
-            `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&player_id=in.(${[...playerIds].join(',')})&select=*`)
-        : [];
+      const completedGw = isLive ? currentGw - 1 : currentGw;
+      const [playerScores] = await Promise.all([
+        playerIds.size
+          ? sbFetch('player_gw_scores',
+              `season=eq.${S}&gw=eq.${currentGw}&player_id=in.(${[...playerIds].join(',')})&select=*`)
+          : Promise.resolve([]),
+        refreshWeeklyBadges(completedGw),
+        refreshProvisionalBadge(currentGw, isLive),
+        refreshOverallRanks(currentGw, isLive),
+      ]);
 
-      // Player reference data
-      if (!window.playerNames) {
-        const allPlayers = await sbFetch('players',
-          `season=eq.${encodeURIComponent(SEASON)}&select=player_id,web_name,position,team_short,team_id,now_cost`);
+      if (allPlayers) {
         window.playerNames = Object.fromEntries(allPlayers.map(p => [p.player_id, p.web_name]));
         window.playerPositions = Object.fromEntries(allPlayers.map(p => [p.player_id, p.position]));
         window.playerTeams = Object.fromEntries(allPlayers.map(p => [p.player_id, p.team_short]));
@@ -618,9 +610,6 @@
         window.playerCosts = Object.fromEntries(allPlayers.map(p => [p.player_id, p.now_cost]));
       }
 
-      // Fixtures for current GW → derive club fixture status
-      const fixtures = await sbFetch('fixtures',
-        `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&select=*`);
       // clubStatus: {fpl_team_id: 'finished' | 'live' | 'upcoming'}
       const clubStatus = {};
       fixtures.forEach(f => {
@@ -633,12 +622,6 @@
       });
       window.clubStatus = clubStatus;
 
-      // Chips history per team
-      const tids = scores.map(s => s.team_id);
-      const chipsRows = tids.length
-        ? await sbFetch('gw_scores',
-            `season=eq.${encodeURIComponent(SEASON)}&team_id=in.(${tids.join(',')})&active_chip=neq.&select=team_id,gw,active_chip`)
-        : [];
       const chipsByTeam = {};
       chipsRows.forEach(r => {
         if (!chipsByTeam[r.team_id]) chipsByTeam[r.team_id] = [];
@@ -661,12 +644,6 @@
       const selectionMap = Object.fromEntries(selections.map(s => [s.team_id, s]));
       const playerScoreMap = Object.fromEntries(playerScores.map(p => [p.player_id, p]));
 
-      const completedGw = isLive ? currentGw - 1 : currentGw;
-      await Promise.all([
-        refreshWeeklyBadges(completedGw),
-        refreshProvisionalBadge(currentGw, isLive),
-        refreshOverallRanks(currentGw, isLive),
-      ]);
 
       lastRenderArgs = [scores, teamInfo, prevTotal, currentGw, isLive,
                         selectionMap, playerScoreMap, chipsByTeam, selectionsByTeamGw];

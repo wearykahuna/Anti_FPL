@@ -69,6 +69,16 @@
     @media (max-width:600px){
       td,th{padding:8px 6px}
     }
+    @media (max-width:700px){
+      .chip-stats-bar{gap:6px;margin-bottom:12px}
+      .chip-stat-pill{flex:1 1 100%;padding:6px 10px;border-radius:6px}
+      .chip-stat-pill .csp-label{font-size:0.58rem;margin-bottom:3px}
+      .chip-stat-pill .csp-sub{font-size:0.52rem}
+      .chip-stat-pill .csp-score{font-size:0.9rem}
+      .chip-stat-pill .csp-meta{font-size:0.62rem}
+      .chip-stat-pill .csp-split{gap:10px}
+      .chip-stat-pill .csp-half + .csp-half{padding-left:10px}
+    }
   </style>
   <link rel="stylesheet" href="shared.css">
   <script data-goatcounter="https://antifpl.goatcounter.com/count"
@@ -173,15 +183,24 @@
 
   async function loadData() {
     try {
+      // Fire every independent request at once; the code below just awaits them.
+      const SS = encodeURIComponent(SEASON);
+      const pTeams = IS_2C ? sbFetchAll('teams', `season=${SEASON_IN}&select=team_id,team_name,season`)
+                           : sbFetch('teams', `season=eq.${SS}&eligible=eq.true&select=team_id,team_name&limit=1000`);
+      const pRows  = IS_2C
+        ? sbFetchAll('gw_scores', `season=${SEASON_IN}&gw=gte.${START_GW}&select=team_id,gw,anti_gw_pts,anti_total,active_chip,late_pen_pts,season&order=gw.asc`)
+        : sbFetchAll('gw_scores', `season=eq.${SS}&select=team_id,gw,anti_gw_pts,anti_total,active_chip&order=gw.asc`);
+      const pPlayers = sbFetchAll('players', `season=eq.${SS}&select=player_id,web_name`);
+      const pSel   = IS_2C
+        ? sbFetchAll('team_gw_selections', `season=${SEASON_IN}&gw=gte.${START_GW}&select=team_id,gw,captain_id,vice_captain_id,season`)
+        : sbFetchAll('team_gw_selections', `season=eq.${SS}&select=gw,captain_id,vice_captain_id`);
+      const pMeta  = sbFetchAll('gameweeks', `season=eq.${SS}&select=gw,is_finished`);
       if (IS_2C) {
         const entries = await sbFetchAll('second_chance_entries',
           `season=eq.${encodeURIComponent(SEASON)}&select=team_id,scored_in`);
         entryByTeam = new Map(entries.map(e => [e.team_id, e]));
       }
-      const teams = IS_2C
-        ? keepRows(await sbFetchAll('teams', `season=${SEASON_IN}&select=team_id,team_name,season`))
-        : await sbFetch('teams',
-            `season=eq.${encodeURIComponent(SEASON)}&eligible=eq.true&select=team_id,team_name&limit=1000`);
+      const teams = IS_2C ? keepRows(await pTeams) : await pTeams;
       const totalTeams = teams.length;
       const teamNameById = new Map(teams.map(t => [t.team_id, t.team_name]));
 
@@ -190,11 +209,7 @@
       // the Top N Avg column) already live on every gw_scores row, so this
       // whole page is a pure client-side aggregation of existing data — no
       // new table or backend computation needed.
-      let allRows = IS_2C
-        ? keepRows(await sbFetchAll('gw_scores',
-            `season=${SEASON_IN}&gw=gte.${START_GW}&select=team_id,gw,anti_gw_pts,anti_total,active_chip,late_pen_pts,season&order=gw.asc`))
-        : await sbFetchAll('gw_scores',
-            `season=eq.${encodeURIComponent(SEASON)}&select=team_id,gw,anti_gw_pts,anti_total,active_chip&order=gw.asc`);
+      let allRows = IS_2C ? keepRows(await pRows) : await pRows;
       if (IS_2C) {
         // 2nd Chance total = running sum from GW20 (late-join rows included in the
         // total, but excluded from best/worst/average — a flat charge isn't a score).
@@ -214,15 +229,10 @@
       // Captain/VC picks per GW — same table players.html reads for its
       // current-GW captain counts, here folded across the whole season.
       // Pure client-side aggregation, no new backend query shape.
-      const players = await sbFetchAll('players',
-        `season=eq.${encodeURIComponent(SEASON)}&select=player_id,web_name`);
+      const players = await pPlayers;
       const nameById = new Map(players.map(p => [p.player_id, p.web_name]));
 
-      const selections = IS_2C
-        ? keepRows(await sbFetchAll('team_gw_selections',
-            `season=${SEASON_IN}&gw=gte.${START_GW}&select=team_id,gw,captain_id,vice_captain_id,season`))
-        : await sbFetchAll('team_gw_selections',
-            `season=eq.${encodeURIComponent(SEASON)}&select=gw,captain_id,vice_captain_id`);
+      const selections = IS_2C ? keepRows(await pSel) : await pSel;
 
       const bySelGw = {};
       selections.forEach(s => (bySelGw[s.gw] ||= []).push(s));
@@ -253,8 +263,7 @@
       // showing it there would look final when it isn't. Only fetch the
       // leaders' own rows (not every player's), since there are only a
       // handful of them across the whole season.
-      const gwMeta = await sbFetchAll('gameweeks',
-        `season=eq.${encodeURIComponent(SEASON)}&select=gw,is_finished`);
+      const gwMeta = await pMeta;
       const finishedGws = new Set(gwMeta.filter(g => g.is_finished).map(g => g.gw));
 
       // Worst Captain needs every captained player's points (to find the

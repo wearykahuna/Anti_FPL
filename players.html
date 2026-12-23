@@ -95,8 +95,11 @@
         <th class="r" data-key="avgMinutes" title="Total minutes / matches played">Avg Mins</th>
         <th class="r" data-key="lastGwMinutes" title="Minutes played in the most recent GW with data">Last GW Mins</th>
         <th class="r" data-key="totalAnti">Total Anti Pts</th>
+        <th class="r" data-key="avgAnti" title="Total anti points / gameweeks with data">Avg Anti Pts</th>
         <th class="r" data-key="lastGwAnti" title="Anti points scored in the most recent GW with data">Last GW Anti Pts</th>
         <th class="r" data-key="form5">5GW Form</th>
+        <th class="r" data-key="matches5" title="Matches played (minutes > 0) in the last 5 gameweeks">5GW Matches</th>
+        <th class="r" data-key="avgMins5" title="Minutes per match played over the last 5 gameweeks">5GW Avg Mins</th>
       </tr>
     </thead>
     <tbody id="tbody"></tbody>
@@ -183,11 +186,18 @@
       // Season totals + 5-GW form + matches/minutes played
       const byPlayer = {};
       seasonScores.forEach(r => (byPlayer[r.player_id] ||= []).push(r));
-      const totalAnti = {}, form5 = {}, matches = {}, minutesPlayed = {}, lastGwMinutes = {}, lastGwAnti = {};
+      const totalAnti = {}, avgAnti = {}, form5 = {}, matches = {}, minutesPlayed = {}, lastGwMinutes = {}, lastGwAnti = {}, matches5 = {}, avgMins5 = {};
       Object.entries(byPlayer).forEach(([pid, rows]) => {
         rows.sort((a, b) => a.gw - b.gw);
         totalAnti[pid] = rows.reduce((sum, r) => sum + (r.anti_pts ?? 0), 0);
         const last5 = rows.slice(-5).map(r => r.anti_pts).filter(p => p != null);
+        const scored = rows.filter(r => r.anti_pts != null);
+        avgAnti[pid] = scored.length ? totalAnti[pid] / scored.length : null;
+        // Last 5 GAMEWEEKS (by number, so a blank GW counts as a GW with no match)
+        const w5 = rows.filter(r => r.gw > currentGw - 5);
+        const played5 = w5.filter(r => (r.minutes ?? 0) > 0);
+        matches5[pid] = played5.length;
+        avgMins5[pid] = played5.length ? played5.reduce((sum, r) => sum + r.minutes, 0) / played5.length : 0;
         form5[pid] = last5.length ? last5.reduce((a, b) => a + b, 0) / last5.length : null;
         matches[pid] = rows.filter(r => (r.minutes ?? 0) > 0).length;
         minutesPlayed[pid] = rows.reduce((sum, r) => sum + (r.minutes ?? 0), 0);
@@ -209,6 +219,9 @@
         totalAnti:  totalAnti[p.player_id] ?? 0,
         lastGwAnti: lastGwAnti[p.player_id] ?? null,
         form5:      form5[p.player_id],
+        avgAnti:    avgAnti[p.player_id] ?? null,
+        matches5:   matches5[p.player_id] ?? 0,
+        avgMins5:   avgMins5[p.player_id] ?? 0,
       }));
 
       const teamOptions = [...new Set(players.map(p => p.team_short).filter(Boolean))].sort();
@@ -283,8 +296,11 @@
         <td class="r">${r.avgMinutes.toFixed(0)}</td>
         <td class="r">${r.lastGwMinutes}</td>
         <td class="r">${r.totalAnti}</td>
+        <td class="r">${r.avgAnti != null ? r.avgAnti.toFixed(1) : '—'}</td>
         <td class="r">${r.lastGwAnti != null ? r.lastGwAnti : '—'}</td>
         <td class="r">${r.form5 != null ? r.form5.toFixed(1) : '—'}</td>
+        <td class="r">${r.matches5}</td>
+        <td class="r">${r.avgMins5.toFixed(0)}</td>
       </tr>
     `).join('');
   }

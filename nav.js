@@ -28,21 +28,24 @@
   const LEAGUE_HREF = {
     leagues: { overall: 'index.html',      second: 'second_chance.html',            mini: 'mini_league.html' },
     gwstats: { overall: 'weekly_stats.html', second: 'weekly_stats.html?league=second', mini: 'mini_league_weekly_stats.html' },
+    badges:  { overall: 'badges.html',       second: 'badges.html?league=second',       mini: 'badges.html?league=mini' },
   };
+  const playersHref = 'players.html' + (league === 'mini' ? '?from=mini_league' : '');
+  const inStats = cfg.page === 'gwstats' || cfg.page === 'players' || cfg.page === 'badges';
   const tabs = [
-    { id: 'leagues', label: 'Leagues',        href: LEAGUE_HREF.leagues[league] },
-    { id: 'gwstats', label: 'Gameweek stats', href: LEAGUE_HREF.gwstats[league] },
-    { id: 'players', label: 'Player stats',   href: 'players.html' + (league === 'mini' ? '?from=mini_league' : '') },
-    { id: 'rules',   label: 'Rules',          href: 'rules.html' },
+    { id: 'leagues', label: 'Leagues', href: LEAGUE_HREF.leagues[league], active: cfg.page === 'leagues' },
+    { id: 'stats',   label: 'Stats',   href: LEAGUE_HREF.gwstats[league], active: inStats },
+    { id: 'cups',    label: 'Cups',    href: 'cups.html',                  active: cfg.page === 'cups' },
+    { id: 'rules',   label: 'Rules',   href: 'rules.html',                 active: cfg.page === 'rules' },
   ];
 
   const host = document.getElementById('site-header');
   if (!host) return;
   host.innerHTML =
     '<div class="hdr-inner">' +
-      '<a class="hdr-logo" href="index.html" aria-label="antifpl"><span class="b-a">anti</span><span class="b-f">fpl</span></a>' +
+      '<a class="hdr-logo" href="index.html" aria-label="antifpl"><img class="lg-lion" src="logo_lion.svg" alt=""><img class="lg-word" src="logo_wordmark.svg" alt="antifpl"></a>' +
       '<nav class="nav-tabs">' +
-        tabs.map(t => `<a class="nav-tab${t.id === cfg.page ? ' active' : ''}" href="${t.href}">${t.label}</a>`).join('') +
+        tabs.map(t => `<a class="nav-tab${t.active ? ' active' : ''}" href="${t.href}">${t.label}</a>`).join('') +
       '</nav>' +
       (cfg.ticker === false ? '' :
         '<div class="hdr-meta"><div id="live-badge-wrap"></div><div id="last-updated"></div>' +
@@ -50,18 +53,28 @@
     '</div>';
 
   // League pills live INSIDE the sticky header so they stay put while scrolling.
-  if (LEAGUE_HREF[cfg.page]) {
-    const href = LEAGUE_HREF[cfg.page];
-    const pills = [
-      { id: 'overall', label: 'Overall' },
-      { id: 'second',  label: '2nd Chance' },
-    ];
-    if (miniSeen || league === 'mini') pills.push({ id: 'mini', label: MINI_NAME });
+  if (cfg.page === 'leagues' || inStats) {
     const bar = document.createElement('div');
     bar.className = 'league-bar';
-    bar.innerHTML = '<div class="league-pills">' +
-      pills.map(p => `<a class="lg-pill${p.id === league ? ' active' : ''}" href="${href[p.id]}">${p.label}</a>`).join('') +
-      '</div>';
+    let html = '';
+    if (inStats) {
+      // Top-level choice inside Stats: Gameweek stats | Player stats
+      html += '<div class="league-pills sec-pills">' +
+        `<a class="lg-pill${cfg.page === 'gwstats' ? ' active' : ''}" href="${LEAGUE_HREF.gwstats[league]}">Gameweek stats</a>` +
+        `<a class="lg-pill${cfg.page === 'players' ? ' active' : ''}" href="${playersHref}">Player stats</a>` +
+        `<a class="lg-pill${cfg.page === 'badges' ? ' active' : ''}" href="${LEAGUE_HREF.badges[league]}">&#11088; &#9899;</a></div>`;
+    }
+    if (cfg.page === 'leagues' || cfg.page === 'gwstats' || cfg.page === 'badges') {
+      const href = LEAGUE_HREF[cfg.page];
+      const pills = [
+        { id: 'overall', label: 'Overall' },
+        { id: 'second',  label: '2nd Chance' },
+      ];
+      if (miniSeen || league === 'mini') pills.push({ id: 'mini', label: MINI_NAME });
+      html += '<div class="league-pills">' +
+        pills.map(p => `<a class="lg-pill${p.id === league ? ' active' : ''}" href="${href[p.id]}">${p.label}</a>`).join('') + '</div>';
+    }
+    bar.innerHTML = html;
     // Desktop: pills stay in the sticky header. Phones: sticky header is already
     // tall, so the pills scroll away with the page instead.
     const small = window.matchMedia('(max-width: 700px)');
@@ -80,6 +93,16 @@
   setH();
   if (window.ResizeObserver) new ResizeObserver(setH).observe(host);
   window.addEventListener('resize', setH);
+
+  // Loading placeholder: the antifpl wordmark instead of bare text
+  document.addEventListener('DOMContentLoaded', () => {
+    const el = document.getElementById('state-msg');
+    if (el && /^\s*Loading/i.test(el.textContent)) {
+      const txt = el.textContent.trim();
+      el.innerHTML = '<div class="ld-mark"><span class="b-a">anti</span><span class="b-f">fpl</span></div>' +
+                     `<div class="ld-text">${txt}</div>`;
+    }
+  });
 
   /* ── Desktop side panel ─────────────────────────────────────────────── */
   const mq = window.matchMedia('(min-width: 1200px)');

@@ -467,55 +467,61 @@
         isLive = false;
       }
 
-      // ALL eligible teams (no mini-league filter on this page)
-      let teamsFilter = `season=eq.${encodeURIComponent(SEASON)}&eligible=eq.true&select=team_id,manager,team_name&limit=1000`;
-      const teams = await sbFetch('teams', teamsFilter);
+      // Everything below is independent of everything else, so it is fetched in
+      // ONE parallel batch (was ~10 sequential round trips). Rows are filtered to
+      // the eligible teams client-side instead of with a team_id=in.(...) list.
+      const S = encodeURIComponent(SEASON);
+      const LOOKBACK_GWS = 8;
+      const lookbackFrom = Math.max(1, currentGw - LOOKBACK_GWS);
+      const [teams, scoresAll, prevAll, selectionsAll, prevSelAll, allPlayers, fixtures, chipsAll] = await Promise.all([
+        sbFetch('teams', `season=eq.${S}&eligible=eq.true&select=team_id,manager,team_name&limit=1000`),
+        sbFetch('gw_scores', `season=eq.${S}&gw=eq.${currentGw}&select=*&limit=1000`),
+        currentGw > 1
+          ? sbFetch('gw_scores', `season=eq.${S}&gw=eq.${currentGw - 1}&select=team_id,cumulative_standing,anti_total&limit=1000`)
+          : Promise.resolve([]),
+        sbFetch('team_gw_selections', `season=eq.${S}&gw=eq.${currentGw}&select=*&limit=1000`),
+        // A window of previous squads — enough to diff for "transferred in"
+        // badges. Just gw-1 isn't enough: a Free Hit squad REVERTS the GW after,
+        // so findBaselineSquad() walks back past consecutive Free Hits.
+        currentGw > 1
+          ? sbFetch('team_gw_selections', `season=eq.${S}&gw=gte.${lookbackFrom}&gw=lte.${currentGw - 1}&select=team_id,gw,squad,active_chip&limit=5000`)
+          : Promise.resolve([]),
+        window.playerNames ? Promise.resolve(null)
+          : sbFetch('players', `season=eq.${S}&select=player_id,web_name,position,team_short,team_id,now_cost&limit=1000`),
+        sbFetch('fixtures', `season=eq.${S}&gw=eq.${currentGw}&select=*`),
+        sbFetch('gw_scores', `season=eq.${S}&active_chip=neq.&select=team_id,gw,active_chip&limit=5000`),
+      ]);
       const teamIdList = teams.map(t => t.team_id);
       if (!teamIdList.length) {
         showError('No eligible teams found.');
         return;
       }
-
-      const scores = await sbFetch('gw_scores',
-        `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&team_id=in.(${teamIdList.join(',')})&select=*&limit=1000`);
-
-      const prevScores = currentGw > 1
-        ? await sbFetch('gw_scores',
-            `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw - 1}&team_id=in.(${teamIdList.join(',')})&select=team_id,cumulative_standing,anti_total&limit=1000`)
-        : [];
-
-      const selections = await sbFetch('team_gw_selections',
-        `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&team_id=in.(${teamIdList.join(',')})&select=*&limit=1000`);
-
-      // A window of previous squads — enough to diff for "transferred in"
-      // badges. Just gw-1 isn't enough: Free Hit's squad REVERTS the GW
-      // after (unlike Wildcard, which persists), so if last GW was a Free
-      // Hit, diffing against it makes almost the whole reverted squad look
-      // "new". Fetching a few GWs back lets findBaselineSquad() (below)
-      // walk past any number of consecutive Free Hits to the last squad
-      // that actually persists, even if FH/WC end up stacked back-to-back.
-      const LOOKBACK_GWS = 8;
-      const lookbackFrom = Math.max(1, currentGw - LOOKBACK_GWS);
-      const prevSelections = currentGw > 1
-        ? await sbFetch('team_gw_selections',
-            `season=eq.${encodeURIComponent(SEASON)}&gw=gte.${lookbackFrom}&gw=lte.${currentGw - 1}&team_id=in.(${teamIdList.join(',')})&select=team_id,gw,squad,active_chip&limit=5000`)
-        : [];
+      const inLeague = new Set(teamIdList);
+      const mine = rows => rows.filter(r => inLeague.has(r.team_id));
+      const scores     = mine(scoresAll);
+      const prevScores = mine(prevAll);
+      const selections = mine(selectionsAll);
+      const prevSelections = mine(prevSelAll);
       const selectionsByTeamGw = {};
       prevSelections.forEach(s => {
         (selectionsByTeamGw[s.team_id] ||= {})[s.gw] =
           { squad: s.squad || [], chip: (s.active_chip || '').toLowerCase() };
       });
 
+      // Player scores depend on the squads above; badges are independent — run together.
       const playerIds = new Set();
       selections.forEach(s => (s.squad || []).forEach(pid => playerIds.add(pid)));
-      const playerScores = playerIds.size
-        ? await sbFetch('player_gw_scores',
-            `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&player_id=in.(${[...playerIds].join(',')})&select=*`)
-        : [];
+      const completedGw = isLive ? currentGw - 1 : currentGw;
+      const [playerScores] = await Promise.all([
+        playerIds.size
+          ? sbFetch('player_gw_scores',
+              `season=eq.${S}&gw=eq.${currentGw}&player_id=in.(${[...playerIds].join(',')})&select=*`)
+          : Promise.resolve([]),
+        refreshWeeklyBadges(completedGw),
+        refreshProvisionalBadge(currentGw, isLive),
+      ]);
 
-      if (!window.playerNames) {
-        const allPlayers = await sbFetch('players',
-          `season=eq.${encodeURIComponent(SEASON)}&select=player_id,web_name,position,team_short,team_id,now_cost&limit=1000`);
+      if (allPlayers) {
         window.playerNames = Object.fromEntries(allPlayers.map(p => [p.player_id, p.web_name]));
         window.playerPositions = Object.fromEntries(allPlayers.map(p => [p.player_id, p.position]));
         window.playerTeams = Object.fromEntries(allPlayers.map(p => [p.player_id, p.team_short]));
@@ -523,9 +529,6 @@
         window.playerCosts = Object.fromEntries(allPlayers.map(p => [p.player_id, p.now_cost]));
       }
 
-      // Fixtures for the current GW
-      const fixtures = await sbFetch('fixtures',
-        `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&select=*`);
       const clubStatus = {};
       fixtures.forEach(f => {
         let st;
@@ -537,11 +540,7 @@
       });
       window.clubStatus = clubStatus;
 
-      const tids = scores.map(s => s.team_id);
-      const chipsRows = tids.length
-        ? await sbFetch('gw_scores',
-            `season=eq.${encodeURIComponent(SEASON)}&team_id=in.(${tids.join(',')})&active_chip=neq.&select=team_id,gw,active_chip&limit=5000`)
-        : [];
+      const chipsRows = mine(chipsAll);
       const chipsByTeam = {};
       chipsRows.forEach(r => {
         if (!chipsByTeam[r.team_id]) chipsByTeam[r.team_id] = [];
@@ -563,12 +562,6 @@
       const teamInfo     = Object.fromEntries(teams.map(t => [t.team_id, t]));
       const selectionMap = Object.fromEntries(selections.map(s => [s.team_id, s]));
       const playerScoreMap = Object.fromEntries(playerScores.map(p => [p.player_id, p]));
-
-      const completedGw = isLive ? currentGw - 1 : currentGw;
-      await Promise.all([
-        refreshWeeklyBadges(completedGw),
-        refreshProvisionalBadge(currentGw, isLive),
-      ]);
 
       lastRenderArgs = [scores, teamInfo, prevTotal, currentGw, isLive,
                         selectionMap, playerScoreMap, chipsByTeam, selectionsByTeamGw];

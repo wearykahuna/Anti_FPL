@@ -269,7 +269,7 @@ A second, 0-points-start table. Rules: `rules.html#second-chance`; constants:
 - **Entry list:** `second_chance_entries`, written only by `tasks/enrol_second_chance.py`.
   Auto-enrols eligible teams from league 400754 (frozen at the GW20 deadline, honours
   `excluded_teams.txt`) and everyone in league 2537440 with `started_event <= 24`
-  (joining overrides the exclusion list). Late joiners (first GW 21-24) get 99 pts per
+  (joining overrides the exclusion list). Late joiners (any first GW from 21; no cutoff) get 99 pts per
   missed GW.
 - **Scores:** `scored_in='main'` teams reuse their existing `gw_scores` rows for GW>=20 — no
   extra work anywhere. `scored_in='2c'` teams (newcomers, purged-and-rejoined) are scored by

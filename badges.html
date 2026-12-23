@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" href="favicon-32.png" sizes="32x32" />
+  <link rel="icon" type="image/png" href="favicon-16.png" sizes="16x16" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>antifpl · Badges</title>
+  <style>
+    .intro-note{max-width:var(--maxw);margin:0 auto 14px;font-size:0.82rem;color:var(--muted);line-height:1.5}
+    .filter-bar{max-width:var(--maxw);margin:0 auto 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .bf-label{font-size:0.72rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted)}
+    .bf-toggle{font-family:var(--font);font-size:0.85rem;font-weight:600;padding:7px 16px;border-radius:99px;
+               border:1px solid var(--border);background:#fff;color:var(--text);cursor:pointer;transition:all .15s}
+    .bf-toggle:hover{border-color:#999}
+    .bf-toggle.on{background:var(--accent);border-color:var(--accent);color:#fff}
+    .bf-count{margin-left:auto;font-size:0.78rem;color:var(--muted);font-family:var(--mono)}
+
+    .table-wrap{max-width:var(--maxw);margin:0 auto}
+    table{width:100%;border-collapse:collapse;font-size:0.85rem}
+    thead th{text-align:left;padding:10px 14px;font-size:0.68rem;font-weight:600;letter-spacing:0.08em;
+             color:var(--text);border-bottom:1px solid var(--border);white-space:nowrap;
+             position:sticky;top:var(--hdr-h,56px);background:#fff;z-index:5;box-shadow:inset 0 -1px 0 var(--border)}
+    thead th.r{text-align:center}
+    thead th[data-key]{cursor:pointer;user-select:none}
+    thead th[data-key].sorted{color:var(--accent)}
+    tbody tr{border-bottom:1px solid var(--border)}
+    td{padding:12px 14px;vertical-align:middle}
+    td.r{text-align:center;font-family:var(--mono);font-size:0.95rem;font-weight:700}
+    .team-name{font-weight:600;font-size:0.88rem}
+    .team-name a{color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)}
+    .manager-name{font-size:0.72rem;color:var(--muted);margin-top:2px}
+    .badge-list{display:flex;flex-wrap:wrap;gap:6px}
+    .bdg{display:inline-flex;flex-direction:column;align-items:center;gap:1px;padding:4px 11px 3px;border:1px solid var(--border);
+         border-radius:12px;font-family:var(--font);font-size:0.74rem;font-weight:600;color:var(--text);background:#fff;cursor:pointer;line-height:1.2}
+    .bdg:hover{border-color:var(--accent)}
+    .bdg.sel{border-color:var(--accent);background:#fdeaea}
+    .bdg .gw{font-family:var(--mono);font-size:0.72rem}
+    .bdg .bp{font-family:var(--mono);font-size:0.68rem;color:var(--muted);font-weight:600}
+    .bdg.sel .bp{color:var(--accent)}
+    tr.detail-row td{padding:0;background:#f9f9f9}
+    .player-row,.side-panel .player-row{grid-template-columns:30px minmax(0,1fr) 40px 34px 40px !important;gap:6px !important}
+    .player-name{min-width:0}
+    .sp-sub{font-size:0.78rem;color:var(--muted);margin-top:3px}
+    .sp-sub a{color:var(--accent);text-decoration:none;font-weight:600}
+    .sp-sub b{color:var(--text);font-family:var(--mono)}
+    .inline-squad .sp-head{padding:12px 14px 0}
+    .inline-squad .squad-section{padding:0 14px 14px;background:transparent}
+    .squad-section{padding:0 14px 16px 14px;background:#f9f9f9;border-top:1px solid var(--border)}
+    .squad-header{display:flex;justify-content:space-between;padding:10px 0 6px;font-size:0.68rem;
+                  letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);
+                  border-bottom:1px solid var(--border);margin-bottom:4px}
+    .squad-legend{font-family:var(--mono);letter-spacing:0;text-transform:none}
+    .bench-divider{font-family:var(--mono);font-size:0.62rem;letter-spacing:0.12em;text-transform:uppercase;
+                   color:#fff;background:var(--warn);border-radius:3px;padding:3px 8px;display:inline-block;
+                   margin:10px 0 4px}
+    .player-row{display:grid;grid-template-columns:36px 1fr 48px 48px 48px 48px;gap:8px;align-items:center;
+                padding:5px 0;font-size:0.82rem;border-bottom:1px dashed #ececec}
+    .player-row.bench{background:#fbeedd;padding:5px 6px;margin:0 -6px;border-left:3px solid var(--warn);
+                      border-bottom:1px dashed #f0dcc0}
+    .player-row.inactive{opacity:0.5}
+    .player-pos{font-family:var(--mono);font-size:0.7rem;color:var(--muted);text-align:center}
+    .player-name{font-weight:500}
+    .player-tag{display:inline-block;font-size:0.62rem;color:var(--warn);font-weight:700;margin-left:4px}
+    .player-tag-in{display:inline-block;font-size:0.6rem;color:#fff;font-weight:700;margin-left:4px;
+               background:var(--good);border-radius:3px;padding:0 4px;letter-spacing:0.04em}
+    .player-club{display:inline-block;font-size:0.6rem;color:var(--muted);letter-spacing:0.05em;margin-left:4px}
+    .player-mins,.player-pts,.player-anti,.player-cost{font-family:var(--mono);text-align:right;font-size:0.8rem}
+    .player-mins{color:var(--muted)}
+    .player-anti{color:var(--accent);font-weight:600}
+    .player-cost{color:var(--muted)}
+
+    .fix-icon{display:inline-block;width:14px;text-align:center;font-size:0.7rem;margin-right:2px;font-weight:700}
+    .fix-icon.done{color:var(--good)}
+    .fix-icon.live{color:var(--live);animation:pulse 1.4s ease-in-out infinite}
+    .fix-icon.upc{color:var(--warn);font-weight:800;font-size:0.8rem}
+
+    .autosub-icon{display:inline-block;width:12px;text-align:center;font-size:0.65rem;font-weight:800;margin-right:1px}
+    .autosub-icon.in{color:var(--good)}
+    .autosub-icon.out{color:var(--accent)}
+
+    .state-msg{max-width:var(--maxw);margin:80px auto;text-align:center;color:var(--muted);
+               font-family:var(--mono);font-size:0.85rem;line-height:2}
+    @media (max-width:700px){
+      td,th{padding:10px 8px}
+      .bf-toggle{font-size:0.74rem;padding:5px 11px}
+      .bf-count{margin-left:0;width:100%}
+      thead th{position:static;box-shadow:none}
+    }
+  </style>
+  <link rel="stylesheet" href="shared.css">
+  <script data-goatcounter="https://antifpl.goatcounter.com/count"
+          async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+
+<div id="site-header"></div>
+<script>window.NAV = {page:'badges',picker:false,league:(function(){const l=new URLSearchParams(location.search).get('league');return l==='second'||l==='mini'?l:'overall';})()};</script>
+<script src="nav.js"></script>
+
+<div class="lb-layout"><div class="lb-main">
+<div class="filter-bar">
+  <span class="bf-label">Show</span>
+  <button type="button" class="bf-toggle on" id="f-star">&#11088; Stars</button>
+  <button type="button" class="bf-toggle on" id="f-dot">&#9899; Black dots</button>
+  <button type="button" class="bf-toggle" id="f-both" title="Only teams that have won at least one star AND at least one black dot">&#11088;&#9899; Both</button>
+  <span class="bf-count" id="bf-count"></span>
+</div>
+
+<div class="table-wrap">
+  <div id="state-msg" class="state-msg">Loading badges...</div>
+  <table id="badge-table" style="display:none">
+    <thead>
+      <tr>
+        <th data-key="team">Team</th>
+        <th class="r" data-key="stars" title="Lowest GW score of the week">&#11088;</th>
+        <th class="r" data-key="dots" title="Highest GW score of the week">&#9899;</th>
+        <th class="col-badges">Badges</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+</div><!-- /lb-main -->
+<aside id="side-panel" class="side-panel"></aside>
+</div><!-- /lb-layout -->
+
+<script>
+  const SUPABASE_URL = 'https://qudcjhmbextpfdgdxihs.supabase.co';
+  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1ZGNqaG1iZXh0cGZkZ2R4aWhzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2MjEzMTQsImV4cCI6MjA5NDE5NzMxNH0.TRapf8KXSpM2XPrzprIhObi5cp0Sxt2wxel9novZRMA';
+  const SEASON     = '2026/27';
+  const SEASON_2C  = SEASON + '-2C';
+  const START_GW   = 20;
+  const LEAGUE     = window.NAV.league;           // overall | second | mini
+
+  let ROWS = [];
+  let sortKey = 'stars', sortDir = -1;
+  let entryByTeam = new Map();
+  let selected = null;               // { tid, gw } — the badge whose team is on show
+  const squadCache = {};
+  let PLAYERS = null;
+  let showStars = true, showDots = true, onlyBoth = false;
+
+  async function sbFetch(table, params = '') {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${params}`,
+      { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } });
+    if (!r.ok) throw new Error(`${table}: ${r.status} ${r.statusText}`);
+    return r.json();
+  }
+  async function sbFetchAll(table, params = '') {
+    const rows = []; let offset = 0;
+    while (true) {
+      const batch = await sbFetch(table, `${params}${params ? '&' : ''}limit=1000&offset=${offset}`);
+      rows.push(...batch);
+      if (batch.length < 1000) break;
+      offset += 1000;
+    }
+    return rows;
+  }
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function showError(msg) {
+    const el = document.getElementById('state-msg');
+    el.innerHTML = msg; el.style.display = '';
+    document.getElementById('badge-table').style.display = 'none';
+  }
+
+  async function loadData() {
+    try {
+      const S = encodeURIComponent(SEASON);
+      const S_IN = encodeURIComponent(`in.(${SEASON},${SEASON_2C})`);
+      const second = LEAGUE === 'second';
+
+      // everything independent goes out at once
+      const pMeta  = sbFetchAll('gameweeks', `season=eq.${S}&select=gw,is_finished`);
+      const pTeams = second
+        ? sbFetchAll('teams', `season=${S_IN}&select=team_id,team_name,manager,season`)
+        : sbFetchAll('teams', `season=eq.${S}&eligible=eq.true&select=team_id,team_name,manager`);
+      const pRows  = second
+        ? sbFetchAll('gw_scores', `season=${S_IN}&gw=gte.${START_GW}&select=team_id,gw,anti_gw_pts,late_pen_pts,season&order=gw.asc`)
+        : sbFetchAll('gw_scores', `season=eq.${S}&select=team_id,gw,anti_gw_pts&order=gw.asc`);
+      const pEntries = second ? sbFetchAll('second_chance_entries', `season=eq.${S}&select=team_id,scored_in`) : null;
+      const pMini = LEAGUE === 'mini'
+        ? sbFetch('mini_leagues', `season=eq.${S}&invite_code=eq.KINGANTI2627&select=id&limit=1`)
+            .then(ml => ml.length ? sbFetchAll('mini_league_members', `mini_league_id=eq.${ml[0].id}&select=team_id`) : [])
+        : null;
+
+      let [meta, teams, rows, entries, miniMembers] = await Promise.all([pMeta, pTeams, pRows, pEntries, pMini]);
+      const finished = new Set(meta.filter(g => g.is_finished).map(g => g.gw));
+
+      let population = new Set(teams.map(t => t.team_id));
+      if (second) {
+        const entryBy = new Map(entries.map(e => [e.team_id, e]));
+        entryByTeam = entryBy;
+        const seasonOf = tid => entryBy.get(tid)?.scored_in === '2c' ? SEASON_2C : SEASON;
+        const keep = r => entryBy.has(r.team_id) && r.season === seasonOf(r.team_id);
+        teams = teams.filter(keep);
+        rows  = rows.filter(r => keep(r) && !(r.late_pen_pts > 0));   // a flat late-join charge is not a score
+        population = new Set(entryBy.keys());
+      } else if (LEAGUE === 'mini') {
+        const m = new Set(miniMembers.map(x => x.team_id));
+        teams = teams.filter(t => m.has(t.team_id));
+        population = m;
+      }
+      const info = new Map(teams.map(t => [t.team_id, t]));
+
+      // Best/worst per finished GW. Same definition as the leaderboard badges:
+      // across every scored team in the competition, ties share the badge.
+      const byGw = {};
+      rows.forEach(r => {
+        if (typeof r.anti_gw_pts !== 'number' || !finished.has(r.gw)) return;
+        (byGw[r.gw] ||= []).push(r);
+      });
+      const badges = {};
+      Object.entries(byGw).forEach(([gw, grp]) => {
+        const best  = Math.min(...grp.map(r => r.anti_gw_pts));
+        const worst = Math.max(...grp.map(r => r.anti_gw_pts));
+        grp.forEach(r => {
+          if (!info.has(r.team_id)) return;
+          const list = (badges[r.team_id] ||= []);
+          if (r.anti_gw_pts === best)  list.push({ type: 'star', gw: +gw, pts: r.anti_gw_pts });
+          if (r.anti_gw_pts === worst) list.push({ type: 'dot',  gw: +gw, pts: r.anti_gw_pts });
+        });
+      });
+
+      ROWS = Object.entries(badges).filter(([, l]) => l.length).map(([tid, list]) => {
+        const t = info.get(+tid);
+        list.sort((a, b) => a.gw - b.gw || (a.type === 'star' ? -1 : 1));
+        return { team_id: +tid, team: t.team_name || String(tid), manager: t.manager || '', badges: list,
+                 stars: list.filter(b => b.type === 'star').length,
+                 dots:  list.filter(b => b.type === 'dot').length };
+      });
+
+      const el = document.getElementById('last-updated');
+      if (el) el.textContent = 'Updated ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      document.getElementById('state-msg').style.display = 'none';
+      document.getElementById('badge-table').style.display = '';
+      renderTable();
+      if (second && !ROWS.length) showError('2nd Chance badges will appear here once GW20 has finished.');
+    } catch (err) {
+      console.error(err);
+      showError(esc(err.message));
+    }
+  }
+
+  // Mirrors Backend/scoring.py's _valid_formation() exactly — must stay in sync.
+  function validFormation(ids, typeOf) {
+    const counts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    ids.forEach(pid => { counts[typeOf(pid)] = (counts[typeOf(pid)] || 0) + 1; });
+    return counts[1] === 1 && counts[2] >= 3 && counts[3] >= 2 && counts[4] >= 1;
+  }
+
+  // Mirrors Backend/scoring.py's infer_autosubs() exactly — must stay in sync.
+  // Only credits a sub once BOTH the blank starter's and the covering bench
+  // player's own fixtures are finished, so — like the live pending-penalty
+  // floor — a sub shown here is never later reversed as more fixtures resolve.
+  function inferAutoSubs(starterIds, benchIds, typeOf, finishedSet, minsOf) {
+    const xi = starterIds.slice();
+    for (const bpId of benchIds) {
+      if (!finishedSet.has(bpId) || minsOf(bpId) === 0) continue;
+      const bpGk = typeOf(bpId) === 1;
+      for (let i = 0; i < xi.length; i++) {
+        const spId = xi[i];
+        if (!finishedSet.has(spId) || minsOf(spId) > 0) continue;
+        if ((typeOf(spId) === 1) !== bpGk) continue;
+        const test = xi.slice();
+        test[i] = bpId;
+        if (!validFormation(test, typeOf)) continue;
+        xi[i] = bpId;
+        break;
+      }
+    }
+    return xi;
+  }
+
+  const isWide = () => document.body.classList.contains('wide');
+  const seasonFor = tid => (LEAGUE === 'second' && entryByTeam.get(tid)?.scored_in === '2c') ? SEASON_2C : SEASON;
+
+  async function ensurePlayers() {
+    if (PLAYERS) return PLAYERS;
+    const rows = await sbFetchAll('players', `season=eq.${encodeURIComponent(SEASON)}&select=player_id,web_name,position,team_short`);
+    PLAYERS = Object.fromEntries(rows.map(p => [p.player_id, p]));
+    return PLAYERS;
+  }
+
+  // The team as it stood that gameweek, with each player's minutes / points / anti points.
+  async function loadSquad(tid, gw) {
+    const key = `${tid}:${gw}`;
+    if (squadCache[key]) return squadCache[key];
+    const S = encodeURIComponent(SEASON);
+    const q = LEAGUE === 'second'
+      ? `season=${encodeURIComponent(`in.(${SEASON},${SEASON_2C})`)}&gw=eq.${gw}&team_id=eq.${tid}&select=squad,captain_id,vice_captain_id,active_chip,season`
+      : `season=eq.${S}&gw=eq.${gw}&team_id=eq.${tid}&select=squad,captain_id,vice_captain_id,active_chip,season`;
+    const selRows = await sbFetch('team_gw_selections', q);
+    const sel = selRows.find(r => r.season === seasonFor(tid)) || selRows[0];
+    if (!sel || !(sel.squad || []).length) return (squadCache[key] = { empty: true });
+    const [players, scores] = await Promise.all([
+      ensurePlayers(),
+      sbFetch('player_gw_scores', `season=eq.${S}&gw=eq.${gw}&player_id=in.(${sel.squad.join(',')})&select=player_id,minutes,base_pts,anti_pts`),
+    ]);
+    return (squadCache[key] = { sel, players, scores: Object.fromEntries(scores.map(p => [p.player_id, p])) });
+  }
+
+  function squadHtml(data) {
+    if (data.empty) return '<div class="sp-empty">No squad data stored for this gameweek.</div>';
+    const { sel, players, scores } = data;
+    const chip = (sel.active_chip || '').toLowerCase();
+    const starters = sel.squad.slice(0, 11), bench = sel.squad.slice(11);
+    const typeOf = pid => ({ GKP: 1, DEF: 2, MID: 3, FWD: 4 }[players[pid]?.position] || 3);
+    const minsOf = pid => scores[pid]?.minutes ?? 0;
+    const everyone = new Set(sel.squad);                       // a finished GW: every fixture is done
+    const out = new Set(), inn = new Set();
+    if (chip !== 'bboost') {
+      const xi = inferAutoSubs(starters, bench, typeOf, everyone, minsOf);
+      starters.forEach(p => { if (!xi.includes(p)) out.add(p); });
+      xi.forEach(p => { if (!starters.includes(p)) inn.add(p); });
+    }
+    const row = (pid, i, isStarter) => {
+      const p = players[pid] || {}, sc = scores[pid] || {};
+      const isCap = pid === sel.captain_id, isVice = pid === sel.vice_captain_id;
+      const mult = isCap ? (chip === '3xc' ? 3 : 2) : 1;
+      const tag = isCap ? `(C×${mult})` : isVice ? '(V)' : '';
+      const base = sc.base_pts, anti = sc.anti_pts;
+      const penal = (anti != null && base != null) ? anti - base : 0;     // flat +9 blank penalty is not multiplied
+      const pts  = base != null ? base * mult : '—';
+      const apts = anti != null && base != null ? base * mult + penal : '—';
+      const icon = out.has(pid) ? '<span class="autosub-icon out" title="Auto-subbed out">▼</span>'
+                 : inn.has(pid) ? '<span class="autosub-icon in" title="Auto-subbed in">▲</span>' : '';
+      return `<div class="player-row ${isStarter ? '' : 'bench'} ${sc.minutes === 0 ? 'inactive' : ''}">
+        <span class="player-pos">${p.position || (isStarter ? i + 1 : 'B')}</span>
+        <span class="player-name">${icon} ${esc(p.web_name || '#' + pid)}
+          ${p.team_short ? `<span class="player-club">${esc(p.team_short)}</span>` : ''}
+          ${tag ? `<span class="player-tag">${tag}</span>` : ''}</span>
+        <span class="player-mins">${sc.minutes ?? '—'}'</span>
+        <span class="player-pts">${pts}</span>
+        <span class="player-anti">${apts}</span>
+      </div>`;
+    };
+    return `<div class="squad-section">
+      <div class="squad-header"><span>Squad (GW${sel._gw})${chip ? ' · ' + ({ bboost: 'Bench Boost', '3xc': 'Triple Captain', freehit: 'Free Hit', wildcard: 'Wildcard' }[chip] || chip) : ''}</span>
+        <span class="squad-legend">&#9650;&#9660; auto-subs &middot; mins · pts · anti</span></div>
+      ${starters.map((p, i) => row(p, i, true)).join('')}
+      <div class="bench-divider">Bench</div>
+      ${bench.map((p, i) => row(p, i, false)).join('')}
+    </div>`;
+  }
+
+  async function showSelected() {
+    const row = selected && ROWS.find(r => r.team_id === selected.tid);
+    const b   = row && row.badges.find(x => x.gw === selected.gw && x.type === selected.type);
+    const wide = isWide();
+    const target = wide ? document.getElementById('side-panel')
+                        : document.querySelector('.inline-squad');
+    if (!wide) document.getElementById('side-panel').innerHTML = '';
+    if (!target) { if (wide) document.getElementById('side-panel').innerHTML = '<div class="sp-empty">Select a badge to see that week\'s team.</div>'; return; }
+    if (!row || !b) { target.innerHTML = '<div class="sp-empty">Select a badge to see that week\'s team.</div>'; return; }
+    target.innerHTML = '<div class="sp-empty">Loading team…</div>';
+    const data = await loadSquad(selected.tid, selected.gw);
+    if (!selected || selected.tid !== row.team_id || selected.gw !== b.gw) return;   // moved on while loading
+    if (data.sel) data.sel._gw = b.gw;
+    target.innerHTML =
+      `<div class="sp-head"><div class="sp-name">${esc(row.team)}</div>
+         <div class="sp-sub">${b.type === 'star' ? '&#11088; Lowest' : '&#9899; Highest'} score of GW${b.gw} &middot; anti score <b>${b.pts}</b>
+         &middot; <a target="_blank" rel="noopener" href="https://fantasy.premierleague.com/entry/${row.team_id}/event/${b.gw}">view on FPL &rarr;</a></div></div>` +
+      squadHtml(data);
+  }
+  window.syncSidePanel = showSelected;     // nav.js calls this when the layout crosses the desktop breakpoint
+
+  function renderTable() {
+    // Filter: a team is listed if it has at least one badge of a selected type,
+    // and only the selected types are shown against it.
+    let rows = ROWS.filter(r => !onlyBoth || (r.badges.some(b => b.type === 'star') && r.badges.some(b => b.type === 'dot')))
+      .map(r => {
+      const list = r.badges.filter(b => onlyBoth || (b.type === 'star' ? showStars : showDots));
+      return { ...r, list,
+               stars: list.filter(b => b.type === 'star').length,
+               dots:  list.filter(b => b.type === 'dot').length };
+    }).filter(r => r.list.length);
+
+    rows.sort((a, b) => {
+      const av = a[sortKey], bv = b[sortKey];
+      const c = typeof av === 'string' ? av.localeCompare(bv) : av - bv;
+      return (sortDir * c) || b.stars - a.stars || a.dots - b.dots || a.team.localeCompare(b.team);
+    });
+
+    document.querySelectorAll('#badge-table thead th[data-key]').forEach(th =>
+      th.classList.toggle('sorted', th.dataset.key === sortKey));
+    document.getElementById('bf-count').textContent = `${rows.length} team${rows.length === 1 ? '' : 's'}`;
+
+    document.getElementById('tbody').innerHTML = rows.length ? rows.map(r => `
+      <tr>
+        <td>
+          <div class="team-name"><a href="team_history.html?team_id=${r.team_id}${LEAGUE === 'second' ? '&sc=1' : ''}">${esc(r.team)}</a></div>
+          <div class="manager-name">${esc(r.manager)}</div>
+        </td>
+        <td class="r">${r.stars || ''}</td>
+        <td class="r">${r.dots || ''}</td>
+        <td><div class="badge-list">${r.list.map(b =>
+          `<button type="button" class="bdg${selected && selected.tid === r.team_id && selected.gw === b.gw && selected.type === b.type ? ' sel' : ''}"
+              data-t="${r.team_id}" data-g="${b.gw}" data-k="${b.type}"
+              title="${b.type === 'star' ? 'Lowest' : 'Highest'} score of GW${b.gw} — click to see the team">
+              <span>${b.type === 'star' ? '&#11088;' : '&#9899;'} <span class="gw">GW${b.gw}</span></span><span class="bp">${b.pts}</span></button>`
+        ).join('')}</div></td>
+      </tr>${selected && selected.tid === r.team_id && !isWide()
+        ? '<tr class="detail-row"><td colspan="4"><div class="inline-squad"></div></td></tr>' : ''}`).join('')
+      : '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:28px">No teams match this filter.</td></tr>';
+    showSelected();
+  }
+
+  document.getElementById('tbody').addEventListener('click', e => {
+    const btn = e.target.closest('.bdg');
+    if (!btn) return;
+    const next = { tid: +btn.dataset.t, gw: +btn.dataset.g, type: btn.dataset.k };
+    const same = selected && selected.tid === next.tid && selected.gw === next.gw && selected.type === next.type;
+    selected = same ? null : next;
+    renderTable();
+  });
+
+  document.querySelectorAll('#badge-table thead th[data-key]').forEach(th => {
+    th.addEventListener('click', () => {
+      const key = th.dataset.key;
+      if (sortKey === key) sortDir *= -1; else { sortKey = key; sortDir = key === 'team' ? 1 : -1; }
+      renderTable();
+    });
+  });
+  // Logical button states:
+  //   Stars + Black dots  = teams with either badge (default)   Stars / Dots alone = just that badge
+  //   Both                = teams that have a star AND a dot (its own mode, so Stars/Dots clear)
+  function syncButtons() {
+    document.getElementById('f-star').classList.toggle('on', showStars);
+    document.getElementById('f-dot').classList.toggle('on', showDots);
+    document.getElementById('f-both').classList.toggle('on', onlyBoth);
+  }
+  function setMode(stars, dots, both) {
+    // never leave the page with nothing selected — fall back to the default view
+    if (!stars && !dots && !both) { stars = true; dots = true; }
+    showStars = stars; showDots = dots; onlyBoth = both;
+    syncButtons(); renderTable();
+  }
+  document.getElementById('f-star').addEventListener('click', () =>
+    onlyBoth ? setMode(true, false, false) : setMode(!showStars, showDots, false));
+  document.getElementById('f-dot').addEventListener('click', () =>
+    onlyBoth ? setMode(false, true, false) : setMode(showStars, !showDots, false));
+  document.getElementById('f-both').addEventListener('click', () =>
+    onlyBoth ? setMode(true, true, false) : setMode(false, false, true));
+
+  loadData();
+</script>
+</body>
+</html>
