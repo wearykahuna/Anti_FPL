@@ -9,20 +9,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>antifpl · 2nd Chance</title>
   <style>
-    :root {
-      --bg:#fff; --surface:#fff; --border:#e0e0e0;
-      --text:#111; --muted:#888;
-      --accent:#d62828; --good:#1a7f4b; --warn:#b86e00; --live:#d62828;
-      --font:'Inter',system-ui,sans-serif;
-      --mono:'JetBrains Mono','Fira Code',monospace;
-    }
-    *{box-sizing:border-box;margin:0;padding:0}
-    body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;padding:24px 16px 48px}
 
-    header{max-width:900px;margin:0 auto 32px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
-    .logo-wrap{background:#fff;display:inline-block;line-height:0}
-    .logo-img{height:120px;width:auto;display:block}
-    .meta{text-align:right;font-size:0.78rem;color:var(--muted);font-family:var(--mono);line-height:1.8}
 
     .live-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(214,40,40,0.12);
                 border:1px solid rgba(214,40,40,0.3);color:var(--live);font-size:0.7rem;font-weight:700;
@@ -30,13 +17,8 @@
     .live-dot{width:7px;height:7px;border-radius:50%;background:var(--live);animation:pulse 1.4s ease-in-out infinite}
     @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.7)}}
 
-    .tabs{max-width:900px;margin:0 auto 24px;display:flex;border-bottom:1px solid var(--border);gap:0;flex-wrap:wrap}
-    .tab{padding:10px 18px;font-size:0.82rem;font-weight:600;color:var(--muted);
-         border-bottom:2px solid transparent;cursor:pointer;text-decoration:none;transition:all 0.2s}
-    .tab:hover{color:var(--text)}
-    .tab.active{color:var(--text);border-bottom-color:var(--accent)}
 
-    .gw-bar{max-width:900px;margin:0 auto 20px;display:flex;justify-content:space-between;
+    .gw-bar{max-width:var(--maxw);margin:0 auto 20px;display:flex;justify-content:space-between;
             align-items:flex-start;gap:12px;flex-wrap:wrap}
     .gw-pills{display:flex;gap:12px;flex-wrap:wrap}
     .gw-pill{background:var(--surface);border:1px solid var(--border);border-radius:8px;
@@ -49,7 +31,7 @@
     .gwstats-pill .gw-part{color:var(--text)}
     .gwstats-pill .stats-part{color:var(--accent)}
 
-    .search-bar{max-width:900px;margin:0 auto 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .search-bar{max-width:var(--maxw);margin:0 auto 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
     .search-input{width:100%;max-width:260px;flex-shrink:0;font-family:var(--font);
                   font-size:0.82rem;padding:9px 12px;
                   border:1px solid var(--border);border-radius:8px;color:var(--text);
@@ -57,7 +39,7 @@
     .search-input:focus{border-color:var(--accent)}
     .search-note{font-style:italic;font-size:0.76rem;color:var(--muted)}
 
-    .table-wrap{max-width:900px;margin:0 auto;overflow-x:auto}
+    .table-wrap{max-width:var(--maxw);margin:0 auto;overflow-x:auto}
     /* Fixed layout, EVERY column pinned to an explicit width below —
        including Team now. width:auto (not a forced 900px): with the table
        pinned to 900px but Team left unset, Team absorbed all the leftover
@@ -252,7 +234,7 @@
     .autosub-icon.in{color:var(--good)}
     .autosub-icon.out{color:var(--accent)}
 
-    .state-msg{max-width:900px;margin:80px auto;text-align:center;color:var(--muted);
+    .state-msg{max-width:var(--maxw);margin:80px auto;text-align:center;color:var(--muted);
                font-family:var(--mono);font-size:0.85rem;line-height:2}
     .state-msg .big{font-size:2rem;display:block;margin-bottom:12px}
 
@@ -277,7 +259,7 @@
           font-size:0.78rem;color:var(--muted)}
     .fact strong{display:block;color:var(--text);font-size:1.05rem}
     .fact.late strong{color:var(--accent)}
-    #holding .content{max-width:900px;margin:0 auto}
+    #holding .content{max-width:var(--maxw);margin:0 auto}
     #holding .intro{font-size:1rem;line-height:1.6;margin-bottom:20px}
     #holding h2{font-size:0.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:8px 0 12px}
     .rule-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px}
@@ -289,37 +271,21 @@
     .path p{font-size:0.9rem;line-height:1.55}
     .late-badge{font-size:0.75rem;margin-left:4px;cursor:help}
   </style>
+  <link rel="stylesheet" href="shared.css">
   <script data-goatcounter="https://antifpl.goatcounter.com/count"
           async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 
-<header>
-  <div class="logo-wrap">
-    <img src="logo_antifpl.png" alt="antifpl" class="logo-img">
-  </div>
-  <div class="meta">
-    <div id="live-badge-wrap"></div>
-    <div id="last-updated">—</div>
-    <div id="gw-picker" class="gw-picker"></div>
-  </div>
-</header>
-
-<div class="tabs">
-  <a class="tab" href="index.html">Overall antifpl</a>
-  <a class="tab active" href="second_chance.html">2nd Chance antifpl</a>
-  <a class="tab" href="rules.html#second-chance">Rules</a>
-</div>
+<div id="site-header"></div>
+<script>window.NAV = {page:'leagues',league:'second'};</script>
+<script src="nav.js"></script>
 
 <div id="holding" style="display:none">
 <div class="content">
   <div class="intro">
     Scoring begins at <strong>GW20</strong> and everyone starts on <strong>0 points</strong>.
     The leaderboard will appear here once GW20 kicks off.
-  </div>
-
-  <div class="keyfacts">
-    <div class="fact late"><strong>GW24</strong>Last gameweek you can join. Teams created after GW20 get <b>+99 pts per GW missed</b> (11 players &times; 9 pts, as if you'd fielded no one).</div>
   </div>
 
   <h2>How to take part</h2>
@@ -339,12 +305,16 @@
       <a class="cta" href="https://fantasy.premierleague.com/leagues/auto-join/ifox1z" target="_blank" rel="noopener">Join the 2nd Chance league &rarr;</a>
     </div>
   </div>
+
+  <div class="keyfacts" style="margin:20px 0 0">
+    <div class="fact late"><strong>Joining late has a penalty</strong>Teams created after GW20 get <b>+99 pts for every GW missed</b> (11 players &times; 9 pts, as if you'd fielded no one).</div>
+  </div>
 </div>
 </div>
 
 <div id="board">
+<div class="lb-layout"><div class="lb-main">
 <div class="gw-bar" id="gw-bar"></div>
-
 <div class="search-bar">
   <input type="text" id="team-search" class="search-input" placeholder="Search team, manager, or player...">
   <span class="search-note">Click anywhere on a team's row to expand and see their team.</span>
@@ -368,6 +338,9 @@
     <tbody id="tbody"></tbody>
   </table>
 </div>
+</div><!-- /lb-main -->
+<aside id="side-panel" class="side-panel"></aside>
+</div><!-- /lb-layout -->
 </div><!-- /#board -->
 
 <script>
@@ -584,16 +557,32 @@
         showError('No teams enrolled yet.');
         return;
       }
-      const teamRows = await sbFetchAll('teams',
-        `season=${SEASON_IN}&team_id=in.(${teamIdList.join(',')})&select=team_id,season,manager,team_name`);
-      const teams = keepRows(teamRows);
+      // One parallel batch (was ~10 sequential round trips).
+      const S = encodeURIComponent(SEASON);
+      const ids = teamIdList.join(',');
+      const completedGw = isLive ? currentGw - 1 : currentGw;   // finished GWs: previous totals AND badges
+      const LOOKBACK_GWS = 8;      // enough history to walk past stacked Free Hits (see findBaselineSquad)
+      const lookbackFrom = Math.max(1, currentGw - LOOKBACK_GWS);
+      const [teamRows, scoresRaw, finishedRows, selectionsRaw, prevSelRaw, allPlayers, fixtures, chipsRaw] = await Promise.all([
+        sbFetchAll('teams', `season=${SEASON_IN}&team_id=in.(${ids})&select=team_id,season,manager,team_name`),
+        sbFetch('gw_scores', `season=${SEASON_IN}&gw=eq.${currentGw}&team_id=in.(${ids})&select=*&limit=2000`),
+        loadFinishedRows(completedGw, teamIdList),
+        sbFetch('team_gw_selections', `season=${SEASON_IN}&gw=eq.${currentGw}&team_id=in.(${ids})&select=*&limit=2000`),
+        currentGw > 1
+          ? sbFetch('team_gw_selections', `season=${SEASON_IN}&gw=gte.${lookbackFrom}&gw=lte.${currentGw - 1}&team_id=in.(${ids})&select=team_id,season,gw,squad,active_chip&limit=5000`)
+          : Promise.resolve([]),
+        window.playerNames ? Promise.resolve(null)
+          : sbFetch('players', `season=eq.${S}&select=player_id,web_name,position,team_short,team_id,now_cost&limit=1000`),
+        sbFetch('fixtures', `season=eq.${S}&gw=eq.${currentGw}&select=*`),
+        // Chips reset at GW20, so only chips played in the 2nd Chance window count.
+        sbFetch('gw_scores', `season=${SEASON_IN}&gw=gte.${START_GW}&team_id=in.(${ids})&active_chip=neq.&select=team_id,season,gw,active_chip&limit=5000`),
+      ]);
+      const teams      = keepRows(teamRows);
+      const scores     = keepRows(scoresRaw);
+      const selections = keepRows(selectionsRaw);
+      const prevSelections = keepRows(prevSelRaw);
+      const chipsRows  = keepRows(chipsRaw);
 
-      const scores = keepRows(await sbFetch('gw_scores',
-        `season=${SEASON_IN}&gw=eq.${currentGw}&team_id=in.(${teamIdList.join(',')})&select=*&limit=2000`));
-
-      // Finished GWs only (START_GW..completed): feeds previous totals AND badges.
-      const completedGw = isLive ? currentGw - 1 : currentGw;
-      const finishedRows = await loadFinishedRows(completedGw, teamIdList);
       window.weeklyBadges = computeWeeklyBadges(finishedRows);
       window.provisionalBadges = computeProvisionalBadges(scores, isLive);
       // Running total going INTO currentGw (2nd Chance points only, GW20 onward).
@@ -603,22 +592,6 @@
         ? teamIdList.map(id => ({ team_id: id, anti_total: cumPrev[id] ?? 0 }))
         : [];
 
-      const selections = keepRows(await sbFetch('team_gw_selections',
-        `season=${SEASON_IN}&gw=eq.${currentGw}&team_id=in.(${teamIdList.join(',')})&select=*&limit=2000`));
-
-      // A window of previous squads — enough to diff for "transferred in"
-      // badges. Just gw-1 isn't enough: Free Hit's squad REVERTS the GW
-      // after (unlike Wildcard, which persists), so if last GW was a Free
-      // Hit, diffing against it makes almost the whole reverted squad look
-      // "new". Fetching a few GWs back lets findBaselineSquad() (below)
-      // walk past any number of consecutive Free Hits to the last squad
-      // that actually persists, even if FH/WC end up stacked back-to-back.
-      const LOOKBACK_GWS = 8;
-      const lookbackFrom = Math.max(1, currentGw - LOOKBACK_GWS);
-      const prevSelections = currentGw > 1
-        ? keepRows(await sbFetch('team_gw_selections',
-            `season=${SEASON_IN}&gw=gte.${lookbackFrom}&gw=lte.${currentGw - 1}&team_id=in.(${teamIdList.join(',')})&select=team_id,season,gw,squad,active_chip&limit=5000`))
-        : [];
       const selectionsByTeamGw = {};
       prevSelections.forEach(s => {
         (selectionsByTeamGw[s.team_id] ||= {})[s.gw] =
@@ -629,12 +602,10 @@
       selections.forEach(s => (s.squad || []).forEach(pid => playerIds.add(pid)));
       const playerScores = playerIds.size
         ? await sbFetch('player_gw_scores',
-            `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&player_id=in.(${[...playerIds].join(',')})&select=*`)
+            `season=eq.${S}&gw=eq.${currentGw}&player_id=in.(${[...playerIds].join(',')})&select=*`)
         : [];
 
-      if (!window.playerNames) {
-        const allPlayers = await sbFetch('players',
-          `season=eq.${encodeURIComponent(SEASON)}&select=player_id,web_name,position,team_short,team_id,now_cost&limit=1000`);
+      if (allPlayers) {
         window.playerNames = Object.fromEntries(allPlayers.map(p => [p.player_id, p.web_name]));
         window.playerPositions = Object.fromEntries(allPlayers.map(p => [p.player_id, p.position]));
         window.playerTeams = Object.fromEntries(allPlayers.map(p => [p.player_id, p.team_short]));
@@ -642,9 +613,6 @@
         window.playerCosts = Object.fromEntries(allPlayers.map(p => [p.player_id, p.now_cost]));
       }
 
-      // Fixtures for the current GW
-      const fixtures = await sbFetch('fixtures',
-        `season=eq.${encodeURIComponent(SEASON)}&gw=eq.${currentGw}&select=*`);
       const clubStatus = {};
       fixtures.forEach(f => {
         let st;
@@ -656,12 +624,6 @@
       });
       window.clubStatus = clubStatus;
 
-      const tids = scores.map(s => s.team_id);
-      // Chips reset at GW20, so only chips played in the 2nd Chance window count.
-      const chipsRows = tids.length
-        ? keepRows(await sbFetch('gw_scores',
-            `season=${SEASON_IN}&gw=gte.${START_GW}&team_id=in.(${tids.join(',')})&active_chip=neq.&select=team_id,season,gw,active_chip&limit=5000`))
-        : [];
       const chipsByTeam = {};
       chipsRows.forEach(r => {
         if (!chipsByTeam[r.team_id]) chipsByTeam[r.team_id] = [];
@@ -889,7 +851,6 @@
 
     document.getElementById('gw-bar').innerHTML = `
       <div class="gw-pills">
-        <div class="gw-pill"><strong>${scores.length}</strong>Teams</div>
         <div class="gw-pill"><strong>${best}</strong>Best GW score</div>
         <div class="gw-pill"><strong>${worst}</strong>Worst GW score</div>
         <div class="gw-pill"><strong>${avg}</strong>GW average</div>
@@ -1030,6 +991,7 @@
 
       const tr = document.createElement('tr');
       tr.className = `team-row${isExpanded ? ' expanded' : ''}`;
+      tr.dataset.team = s.team_id;
       tr.innerHTML = `
         <td class="pos ${pos <= 3 ? 'top3' : ''}">${posTied ? '=' : ''}${pos}${moveStr}</td>
         <td>
@@ -1187,6 +1149,7 @@
 
     document.getElementById('state-msg').style.display = 'none';
     document.getElementById('leaderboard').style.display = '';
+    if (window.syncSidePanel) syncSidePanel();
   }
 
   function detailItem(label, value, isPen = false, isWarn = false, tip = '') {
@@ -1197,6 +1160,7 @@
 
   function toggleExpand(teamId) {
     expandedTeam = (expandedTeam === teamId) ? null : teamId;
+    if (window.fastExpand && fastExpand(expandedTeam)) return;
     loadData();
   }
 

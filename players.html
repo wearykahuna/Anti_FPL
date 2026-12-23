@@ -9,38 +9,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>antifpl · Player Stats</title>
   <style>
-    :root {
-      --bg:#fff; --surface:#fff; --border:#e0e0e0;
-      --text:#111; --muted:#888;
-      --accent:#d62828; --good:#1a7f4b; --warn:#b86e00; --live:#d62828;
-      --font:'Inter',system-ui,sans-serif;
-      --mono:'JetBrains Mono','Fira Code',monospace;
-    }
-    *{box-sizing:border-box;margin:0;padding:0}
-    body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;padding:24px 16px 48px}
 
-    header{max-width:1100px;margin:0 auto 32px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
-    .logo-wrap{background:#fff;display:inline-block;line-height:0}
-    .logo-img{height:120px;width:auto;display:block}
-    .meta{text-align:right;font-size:0.78rem;color:var(--muted);font-family:var(--mono);line-height:1.8}
 
-    .tabs{max-width:1100px;margin:0 auto 24px;display:flex;border-bottom:1px solid var(--border);gap:0;flex-wrap:wrap}
-    .tab{padding:10px 18px;font-size:0.82rem;font-weight:600;color:var(--muted);
-         border-bottom:2px solid transparent;cursor:pointer;text-decoration:none;transition:all 0.2s}
-    .tab:hover{color:var(--text)}
-    .tab.active{color:var(--text);border-bottom-color:var(--accent)}
 
-    .gw-bar{max-width:1100px;margin:0 auto 20px;display:flex;gap:12px;flex-wrap:wrap}
+    .gw-bar{max-width:var(--maxw);margin:0 auto 20px;display:flex;gap:12px;flex-wrap:wrap}
     .gw-pill{background:var(--surface);border:1px solid var(--border);border-radius:8px;
              padding:8px 16px;font-size:0.78rem;color:var(--muted)}
     .gw-pill strong{color:var(--text);font-size:1rem;display:block}
 
-    .filter-bar{max-width:1100px;margin:0 auto 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .filter-bar{max-width:var(--maxw);margin:0 auto 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
     .filter-bar input,.filter-bar select{font-family:var(--font);font-size:0.8rem;padding:7px 10px;
       border:1px solid var(--border);border-radius:6px;color:var(--text);background:#fff}
     .filter-bar input{flex:1;min-width:160px}
 
-    .table-wrap{max-width:1100px;margin:0 auto;overflow-x:auto}
+    .table-wrap{max-width:var(--maxw);margin:0 auto;overflow-x:auto}
     table{width:100%;border-collapse:collapse;font-size:0.8rem}
     thead th{text-align:left;padding:8px 6px;font-size:0.62rem;font-weight:600;letter-spacing:0.04em;
              color:var(--muted);border-bottom:1px solid var(--border);white-space:normal;line-height:1.25;
@@ -55,7 +37,7 @@
     td.player-name-cell{font-weight:600}
     td.player-club-cell{color:var(--muted);font-size:0.75rem}
 
-    .state-msg{max-width:1100px;margin:80px auto;text-align:center;color:var(--muted);
+    .state-msg{max-width:var(--maxw);margin:80px auto;text-align:center;color:var(--muted);
                font-family:var(--mono);font-size:0.85rem;line-height:2}
     .state-msg .big{font-size:2rem;display:block;margin-bottom:12px}
 
@@ -64,21 +46,15 @@
       td,th{padding:8px 6px}
     }
   </style>
+  <link rel="stylesheet" href="shared.css">
   <script data-goatcounter="https://antifpl.goatcounter.com/count"
           async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 
-<header>
-  <div class="logo-wrap">
-    <img src="logo_antifpl.png" alt="antifpl" class="logo-img">
-  </div>
-  <div class="meta">
-    <div id="last-updated">—</div>
-  </div>
-</header>
-
-<div class="tabs" id="tabs-bar"></div>
+<div id="site-header"></div>
+<script>window.NAV = {page:'players',picker:false};</script>
+<script src="nav.js"></script>
 
 <div class="gw-bar" id="gw-bar"></div>
 
@@ -119,8 +95,11 @@
         <th class="r" data-key="avgMinutes" title="Total minutes / matches played">Avg Mins</th>
         <th class="r" data-key="lastGwMinutes" title="Minutes played in the most recent GW with data">Last GW Mins</th>
         <th class="r" data-key="totalAnti">Total Anti Pts</th>
+        <th class="r" data-key="avgAnti" title="Total anti points / gameweeks with data">Avg Anti Pts</th>
         <th class="r" data-key="lastGwAnti" title="Anti points scored in the most recent GW with data">Last GW Anti Pts</th>
         <th class="r" data-key="form5">5GW Form</th>
+        <th class="r" data-key="matches5" title="Matches played (minutes > 0) in the last 5 gameweeks">5GW Matches</th>
+        <th class="r" data-key="avgMins5" title="Minutes per match played over the last 5 gameweeks">5GW Avg Mins</th>
       </tr>
     </thead>
     <tbody id="tbody"></tbody>
@@ -136,22 +115,6 @@
   let sortKey = 'ownedPct';
   let sortDir = -1;
 
-  // Nav is context-sensitive: only show the mini-league link if we arrived via
-  // mini_league.html's own "?from=mini_league" — otherwise a global (Overall)
-  // visitor could use this page as a back door into a mini-league they weren't
-  // given the invite code for.
-  (function renderNav() {
-    const from = new URLSearchParams(location.search).get('from');
-    const links = [];
-    if (from === 'mini_league') {
-      links.push('<a class="tab" href="mini_league.html">The next Badly drawn boy</a>');
-    }
-    links.push('<a class="tab" href="index.html">Overall antifpl</a>');
-    links.push('<a class="tab" href="second_chance.html">2nd Chance antifpl</a>');
-    links.push('<a class="tab active" href="players.html">Player Stats</a>');
-    links.push('<a class="tab" href="rules.html">Rules</a>');
-    document.getElementById('tabs-bar').innerHTML = links.join('');
-  })();
 
   async function sbFetch(table, params = '') {
     const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${params}`,
@@ -223,11 +186,18 @@
       // Season totals + 5-GW form + matches/minutes played
       const byPlayer = {};
       seasonScores.forEach(r => (byPlayer[r.player_id] ||= []).push(r));
-      const totalAnti = {}, form5 = {}, matches = {}, minutesPlayed = {}, lastGwMinutes = {}, lastGwAnti = {};
+      const totalAnti = {}, avgAnti = {}, form5 = {}, matches = {}, minutesPlayed = {}, lastGwMinutes = {}, lastGwAnti = {}, matches5 = {}, avgMins5 = {};
       Object.entries(byPlayer).forEach(([pid, rows]) => {
         rows.sort((a, b) => a.gw - b.gw);
         totalAnti[pid] = rows.reduce((sum, r) => sum + (r.anti_pts ?? 0), 0);
         const last5 = rows.slice(-5).map(r => r.anti_pts).filter(p => p != null);
+        const scored = rows.filter(r => r.anti_pts != null);
+        avgAnti[pid] = scored.length ? totalAnti[pid] / scored.length : null;
+        // Last 5 GAMEWEEKS (by number, so a blank GW counts as a GW with no match)
+        const w5 = rows.filter(r => r.gw > currentGw - 5);
+        const played5 = w5.filter(r => (r.minutes ?? 0) > 0);
+        matches5[pid] = played5.length;
+        avgMins5[pid] = played5.length ? played5.reduce((sum, r) => sum + r.minutes, 0) / played5.length : 0;
         form5[pid] = last5.length ? last5.reduce((a, b) => a + b, 0) / last5.length : null;
         matches[pid] = rows.filter(r => (r.minutes ?? 0) > 0).length;
         minutesPlayed[pid] = rows.reduce((sum, r) => sum + (r.minutes ?? 0), 0);
@@ -249,6 +219,9 @@
         totalAnti:  totalAnti[p.player_id] ?? 0,
         lastGwAnti: lastGwAnti[p.player_id] ?? null,
         form5:      form5[p.player_id],
+        avgAnti:    avgAnti[p.player_id] ?? null,
+        matches5:   matches5[p.player_id] ?? 0,
+        avgMins5:   avgMins5[p.player_id] ?? 0,
       }));
 
       const teamOptions = [...new Set(players.map(p => p.team_short).filter(Boolean))].sort();
@@ -323,8 +296,11 @@
         <td class="r">${r.avgMinutes.toFixed(0)}</td>
         <td class="r">${r.lastGwMinutes}</td>
         <td class="r">${r.totalAnti}</td>
+        <td class="r">${r.avgAnti != null ? r.avgAnti.toFixed(1) : '—'}</td>
         <td class="r">${r.lastGwAnti != null ? r.lastGwAnti : '—'}</td>
         <td class="r">${r.form5 != null ? r.form5.toFixed(1) : '—'}</td>
+        <td class="r">${r.matches5}</td>
+        <td class="r">${r.avgMins5.toFixed(0)}</td>
       </tr>
     `).join('');
   }

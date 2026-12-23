@@ -11,8 +11,9 @@ same season. Everyone already scored in the main game (league MAIN_LEAGUE_ID,
 minus teams purged via excluded_teams.txt) is enrolled automatically up to the
 GW20 deadline. Anyone else can join via JOIN_LEAGUE_ID with a team created for
 GW20 or later (the joining team's `started_event`). A team created for GW21..
-GW24 is a "late joiner" and is charged LATE_PEN_PER_GW for every 2nd Chance
-gameweek it missed. Joining is closed after LATE_JOIN_LAST_GW.
+GW21+ is a "late joiner" and is charged LATE_PEN_PER_GW for every 2nd Chance
+gameweek it missed. Joining is open-ended (any team created for a gameweek up
+to the end of the season), the charge is always LATE_PEN_PER_GW per missed GW.
 """
 
 MAIN_LEAGUE_ID      = 400754    # existing overall Anti FPL league -> auto-enrol pool
@@ -21,7 +22,7 @@ JOIN_LEAGUE_CODE    = "ifox1z"
 JOIN_URL            = "https://fantasy.premierleague.com/leagues/auto-join/ifox1z"
 
 START_GW            = 20        # 2nd Chance scoring starts here; everyone on 0
-LATE_JOIN_LAST_GW   = 24        # a team whose first GW is later than this is not scored
+LAST_GW             = 38        # final gameweek of the season; no join cutoff before it
 LATE_PEN_PER_GW     = 99        # pts per missed 2nd Chance GW (late joiners)
 
 
@@ -35,5 +36,5 @@ def late_penalty(started_event: int) -> int:
 
 
 def can_join(started_event: int | None) -> bool:
-    """A team may be scored iff its first GW is no later than LATE_JOIN_LAST_GW."""
-    return started_event is not None and int(started_event) <= LATE_JOIN_LAST_GW
+    """Joining is open-ended: any team with a known first GW within the season."""
+    return started_event is not None and int(started_event) <= LAST_GW

@@ -1,0 +1,159 @@
+/* shared.css — site chrome shared by every page (header, nav, league pills,
+   fluid width, sticky table headers, desktop side panel).
+   Pair with nav.js, which renders the header into <div id="site-header">. */
+
+:root {
+  --bg:#fff; --surface:#fff; --border:#e0e0e0;
+  --text:#111; --muted:#888;
+  --accent:#d62828; --good:#1a7f4b; --warn:#b86e00; --live:#d62828;
+  --font:'Inter',system-ui,sans-serif;
+  --mono:'JetBrains Mono','Fira Code',monospace;
+  /* Content width is fluid: fills the viewport up to a generous cap. */
+  --maxw: min(1500px, 100%);
+  --hdr-h: 56px;                 /* kept in sync with the real height by nav.js */
+}
+
+/* Full-bleed sticky header. Body keeps its 16px side padding, the header
+   cancels it so the white bar + underline run edge to edge. */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;padding:0 16px 48px}
+#site-header {
+  position: sticky; top: 0; z-index: 50;
+  margin: 0 -16px 20px;
+  background: var(--bg, #fff);
+  border-bottom: 1px solid var(--border, #e0e0e0);
+}
+.hdr-inner {
+  max-width: 1500px; margin: 0 auto; padding: 8px 16px;
+  display: flex; align-items: center; gap: 28px; min-height: 56px;
+}
+.hdr-logo { display: flex; align-items: flex-end; gap: 11px; line-height: 0; flex-shrink: 0; margin-right: 8px; }
+/* Two transparent SVGs (lion head + wordmark), bottoms aligned like the original artwork */
+.hdr-logo .lg-lion { height: 54px; width: auto; display: block; }
+.hdr-logo .lg-word { height: 46px; width: auto; display: block; }
+
+.nav-tabs { display: flex; align-self: stretch; gap: 2px; overflow-y: hidden; }
+.nav-tab {
+  display: flex; align-items: center; padding: 0 16px;
+  font-size: 0.9rem; font-weight: 600; color: #555; text-decoration: none;
+  border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap;
+  transition: color .15s;
+}
+.nav-tab:hover { color: var(--text, #111); }
+.nav-tab.active { color: var(--accent, #d62828); border-bottom-color: var(--accent, #d62828); }
+
+/* GW live ticker (live badge / "GW18 · Final", updated time, GW picker) */
+.hdr-meta {
+  margin-left: auto; display: flex; align-items: center; gap: 14px;
+  font-size: 0.74rem; color: var(--muted, #888); font-family: var(--mono, monospace);
+  white-space: nowrap;
+}
+.hdr-meta .live-badge { margin-bottom: 0 !important; }
+.hdr-meta .gw-picker { margin-top: 0 !important; flex-wrap: nowrap; position: relative; }
+.hdr-meta .gw-past-note { position: absolute; top: 100%; right: 0; width: auto; margin-top: 2px;
+                          white-space: nowrap; background: #fff; }
+
+/* League selector pills — inside the sticky header */
+.league-bar { max-width: 1500px; margin: 0 auto; padding: 12px 16px 14px; }
+.league-pills { display: flex; gap: 10px; flex-wrap: wrap; }
+.lg-pill {
+  padding: 8px 20px; border: 1px solid var(--border, #e0e0e0); border-radius: 99px;
+  font-size: 0.85rem; font-weight: 600; color: var(--text, #111); text-decoration: none; background: #fff;
+  transition: border-color .15s, background .15s;
+}
+.lg-pill:hover { border-color: #999; }
+.lg-pill.active { background: #111; border-color: #111; color: #fff; }
+.league-bar { display: flex; flex-direction: column; gap: 8px; }
+.sec-pills .lg-pill.active { background: var(--accent, #d62828); border-color: var(--accent, #d62828); }
+
+/* Fluid width: every content block follows --maxw */
+.gw-bar, .search-bar, .table-wrap, .state-msg, .lb-layout { max-width: var(--maxw) !important; }
+
+/* Summary pills: one compact row (scrolls sideways if the screen is too narrow) */
+.gw-pills { flex-wrap: nowrap !important; overflow-x: auto; gap: 10px !important; padding-bottom: 2px; }
+.gw-pills .gw-pill { flex: 0 0 auto; white-space: nowrap; padding: 7px 14px; }
+
+/* Leaderboard: table + (desktop) side panel */
+.lb-layout { margin: 0 auto; }
+.side-panel { display: none; }
+
+@media (min-width: 760px) {
+  /* clip, not auto: auto would turn .table-wrap into a scroll container and
+     break the sticky column headers. */
+  .table-wrap { overflow-x: clip !important; }
+  table#leaderboard { width: 100%; }
+  thead th:nth-child(2) { width: auto; }          /* Team takes the spare width */
+  thead th:nth-child(6) { width: 76px; }          /* Transfers header fits on one line */
+  #leaderboard thead th {
+    position: sticky; top: var(--hdr-h, 56px); z-index: 5; background: #fff;
+    box-shadow: inset 0 -1px 0 var(--border, #e0e0e0);
+  }
+  #leaderboard thead th.total-col { background: #f0f0f0; }
+}
+
+body.wide .lb-layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(400px, 34vw, 540px);
+  gap: 24px; align-items: start;
+}
+/* The panel never scrolls internally: it is just the squad, compact enough to
+   sit fully in view. It sticks under the header while the table scrolls. */
+body.wide .side-panel {
+  display: block; position: sticky; top: calc(var(--hdr-h, 56px) + 20px);
+  border: 1px solid var(--border, #e0e0e0); border-radius: 12px; background: #fff;
+}
+/* Wide: the stats grid still expands inline under the row; the squad is shown in the panel */
+body.wide tr.detail-row .squad-section { display: none; }
+body.wide tr.detail-row .detail-inner { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+body.wide tr.team-row.expanded { background: #fdeaea !important; }
+
+.sp-empty { padding: 28px 22px; color: var(--muted, #888); font-size: 0.85rem; line-height: 1.6; }
+.sp-head { padding: 12px 18px 0; }
+.sp-name { font-size: 1.15rem; font-weight: 800; }
+.sp-rank { color: var(--accent, #d62828); margin-right: 2px; }
+.sp-rank-ov { color: var(--muted, #888); font-weight: 600; font-size: 0.85em; }
+.sp-name a { border-bottom: 0 !important; }
+.side-panel .squad-section { padding: 6px 18px 14px; background: #fff; border-top: 0; }
+.side-panel .squad-header { padding-top: 4px; }
+.side-panel .player-row { grid-template-columns: 34px 1fr 40px 34px 34px 46px; gap: 6px; padding: 3px 0; font-size: 0.8rem; }
+.side-panel .player-row.bench { padding: 3px 6px; }
+.side-panel .bench-divider { margin: 6px 0 3px; }
+
+/* Single row of chip pips once there is room */
+@media (min-width: 900px) {
+  .chips-row { grid-template-columns: repeat(8, max-content) !important; white-space: nowrap; }
+}
+
+/* Mobile: header wraps, tabs scroll sideways */
+@media (max-width: 700px) {
+  .hdr-inner { flex-wrap: wrap; gap: 6px 14px; padding-top: 8px; min-height: 0; }
+  .hdr-logo { gap: 8px; }
+  .hdr-logo .lg-lion { height: 30px; }
+  .hdr-logo .lg-word { height: 26px; }
+  .hdr-meta { flex: 1 1 0; flex-wrap: nowrap; min-width: 0; }
+  .hdr-meta .gw-select { max-width: 96px; font-size: 0.68rem; }
+  .hdr-meta { gap: 8px; font-size: 0.68rem; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+  .hdr-meta #last-updated, .hdr-meta .gw-picker label { display: none; }
+  .nav-tabs { order: 3; width: 100%; overflow-x: auto; align-self: auto; }
+  .nav-tabs { scrollbar-width: none; }
+  .nav-tabs::-webkit-scrollbar { display: none; }
+  .nav-tab { padding: 10px 9px; font-size: 0.82rem; }
+  #site-header { margin-bottom: 10px; }
+  .league-bar.outside { padding: 0 0 12px; }
+  .league-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .league-pills::-webkit-scrollbar { display: none; }
+  .lg-pill { flex: 0 0 auto; white-space: nowrap; padding: 4px 9px; font-size: 0.68rem; }
+
+  /* Summary cards: stacked into a compact grid instead of a sideways-scrolling row */
+  .gw-pills { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 5px !important; overflow: visible; }
+  .gw-pills .gw-pill { white-space: normal; padding: 3px 6px; font-size: 0.54rem; line-height: 1.2; min-width: 0; border-radius: 6px; }
+  .gw-pills .gw-pill strong { font-size: 0.74rem; }
+  .gw-pills .gw-pill:last-child { grid-column: span 2; }
+}
+
+/* Loading placeholder */
+.ld-mark { font-size: 3.2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1;
+           font-family: var(--font); animation: ld-pulse 1.3s ease-in-out infinite; }
+.ld-mark .b-a { color: #000; }
+.ld-mark .b-f { color: var(--accent, #d62828); }
+.ld-text { margin-top: 10px; font-size: 0.78rem; color: var(--muted, #888); }
+@keyframes ld-pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }

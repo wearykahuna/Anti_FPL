@@ -9,26 +9,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>antifpl · Rules</title>
   <style>
-    :root {
-      --bg:#fff; --surface:#fff; --border:#e0e0e0;
-      --text:#111; --muted:#888;
-      --accent:#d62828; --good:#1a7f4b; --warn:#b86e00; --live:#d62828;
-      --font:'Inter',system-ui,sans-serif;
-      --mono:'JetBrains Mono','Fira Code',monospace;
-    }
-    *{box-sizing:border-box;margin:0;padding:0}
-    body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;padding:24px 16px 48px}
 
-    header{max-width:900px;margin:0 auto 32px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
-    .logo-wrap{background:#fff;display:inline-block;line-height:0}
-    .logo-img{height:120px;width:auto;display:block}
-    .meta{text-align:right;font-size:0.78rem;color:var(--muted);font-family:var(--mono);line-height:1.8}
 
-    .tabs{max-width:900px;margin:0 auto 24px;display:flex;border-bottom:1px solid var(--border);gap:0;flex-wrap:wrap}
-    .tab{padding:10px 18px;font-size:0.82rem;font-weight:600;color:var(--muted);
-         border-bottom:2px solid transparent;cursor:pointer;text-decoration:none;transition:all 0.2s}
-    .tab:hover{color:var(--text)}
-    .tab.active{color:var(--text);border-bottom-color:var(--accent)}
 
     .content{max-width:900px;margin:0 auto}
     .intro{background:var(--surface);border:1px solid var(--border);border-radius:8px;
@@ -66,23 +48,15 @@
       .logo-img{height:64px}
     }
   </style>
+  <link rel="stylesheet" href="shared.css">
   <script data-goatcounter="https://antifpl.goatcounter.com/count"
           async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 
-<header>
-  <div class="logo-wrap">
-    <img src="logo_antifpl.png" alt="antifpl" class="logo-img">
-  </div>
-  <div class="meta"></div>
-</header>
-
-<div class="tabs">
-  <a class="tab" href="index.html">Overall antifpl</a>
-  <a class="tab" href="second_chance.html">2nd Chance antifpl</a>
-  <a class="tab active" href="rules.html">Rules</a>
-</div>
+<div id="site-header"></div>
+<script>window.NAV = {page:'rules',ticker:false};</script>
+<script src="nav.js"></script>
 
 <div class="content">
   <div class="intro intro-top">
@@ -166,8 +140,7 @@
     <ul>
       <li><strong>Already in <span class="brand"><span class="b-a">anti</span><span class="b-f">fpl</span></span>?</strong> You're entered automatically. Your GW1&ndash;19 results don't count; your 2nd Chance total is your points from GW20.</li>
       <li><strong>New here?</strong> Create your FPL team before the <strong>GW20 deadline</strong>, then join the league on the <a href="second_chance.html" style="color:var(--accent)">2nd Chance page</a>. You must be in that league to be scored.</li>
-      <li><strong>Joining late (GW21&ndash;24):</strong> you're charged <strong>+99 pts for each 2nd Chance gameweek you missed</strong>, e.g. a team created for GW23 starts on 297. That's 11 players &times; 9 pts, as if you'd fielded no one. The charges show in your gameweek-by-gameweek breakdown.</li>
-      <li><strong>No entry after GW24.</strong> A team first created for GW25 or later isn't scored.</li>
+      <li><strong>Joining late:</strong> you can join at any point in the season. You're charged <strong>+99 pts for each 2nd Chance gameweek you missed</strong>, e.g. a team created for GW23 starts on 297, and one created for GW30 starts on 990. That's 11 players &times; 9 pts, as if you'd fielded no one. The charges show in your gameweek-by-gameweek breakdown.</li>
       <li><strong>Chips:</strong> only the <strong>GW38</strong> deadline applies; the GW19 one doesn't.</li>
     </ul>
   </div>

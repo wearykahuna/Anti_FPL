@@ -13,12 +13,12 @@ Two sources, in this order:
              frozen, so standings can't shift under people mid-competition.
              Costs zero FPL API calls for the teams themselves.
 
-  2. JOIN  — every team in JOIN_LEAGUE_ID whose first gameweek
-             (`started_event` on /entry/) is <= LATE_JOIN_LAST_GW (24).
-             A team created for GW20 is on-time; GW21..24 is a late joiner and
-             carries late_gws / late_pen_pts. Joining the league IS the
+  2. JOIN  — every team in JOIN_LEAGUE_ID (open-ended — there is no cutoff GW).
+             A team created for GW20 (or earlier) is on-time; any later first
+             gameweek (`started_event` on /entry/) makes it a late joiner and
+             carries late_gws / late_pen_pts (99 per missed 2nd Chance GW). Joining the league IS the
              override for excluded_teams.txt: a purged team that joins here is
-             enrolled. Runs until the GW24 cutoff.
+             enrolled. Runs for the whole season.
 
 `scored_in` records where the team's gw_scores live:
   'main' — an ordinary main-game team; its existing rows are reused as-is
@@ -69,13 +69,11 @@ def run(dry_run: bool = False) -> int:
 
     now         = datetime.now(timezone.utc)
     start_dl    = _event_deadline(bootstrap, sc.START_GW)
-    cutoff_dl   = _event_deadline(bootstrap, sc.LATE_JOIN_LAST_GW)
     auto_open   = start_dl is None or now < start_dl
-    join_open   = cutoff_dl is None or now < cutoff_dl
+    join_open   = True      # open-ended: late joiners are accepted all season
     log.info("GW%d deadline %s | auto-enrol %s",
              sc.START_GW, start_dl, "OPEN" if auto_open else "FROZEN")
-    log.info("GW%d deadline %s | join league %s",
-             sc.LATE_JOIN_LAST_GW, cutoff_dl, "OPEN" if join_open else "CLOSED")
+    log.info("Join league: OPEN (no cutoff — %d pts per missed GW)", sc.LATE_PEN_PER_GW)
 
     existing = {r["team_id"]: r for r in select_all(TABLE, {"season": SEASON})}
     log.info("Existing entries: %d", len(existing))
@@ -125,7 +123,7 @@ def run(dry_run: bool = False) -> int:
             se = info.get("started_event")
             if not sc.can_join(se):
                 too_late += 1
-                log.info("  team %d: started_event=%s > GW%d — not eligible", tid, se, sc.LATE_JOIN_LAST_GW)
+                log.info("  team %d: started_event=%s is outside the season — skipped", tid, se)
                 continue
             is_main = (tid in main_teams and main_teams[tid].get("eligible")
                        and tid not in excluded)
