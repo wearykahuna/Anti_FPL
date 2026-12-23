@@ -15,7 +15,7 @@
 <body>
 
 <div id="site-header"></div>
-<script>window.NAV = {page:'cups',ticker:false};</script>
+<script>window.NAV = {page:'cups',ticker:false,league:(function(){const l=new URLSearchParams(location.search).get('league');return l==='second'||l==='mini'?l:'overall';})()};</script>
 <script src="nav.js"></script>
 
 <div style="max-width:var(--maxw);margin:110px auto;text-align:center;font-weight:400;letter-spacing:-0.02em;line-height:1.3;font-size:clamp(1.6rem,5vw,3rem)">

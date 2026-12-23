@@ -51,6 +51,7 @@ window.topTiers = function (teamCount) {
     leagues: { overall: 'index.html',      second: 'second_chance.html',            mini: 'mini_league.html' },
     gwstats: { overall: 'weekly_stats.html', second: 'weekly_stats.html?league=second', mini: 'mini_league_weekly_stats.html' },
     badges:  { overall: 'badges.html',       second: 'badges.html?league=second',       mini: 'badges.html?league=mini' },
+    cups:    { overall: 'cups.html',         second: 'cups.html?league=second',         mini: 'cups.html?league=mini' },
   };
   const playersHref = 'players.html' + (league === 'mini' ? '?from=mini_league' : '');
   const inStats = cfg.page === 'gwstats' || cfg.page === 'players' || cfg.page === 'badges';
@@ -75,18 +76,13 @@ window.topTiers = function (teamCount) {
     '</div>';
 
   // League pills live INSIDE the sticky header so they stay put while scrolling.
-  if (cfg.page === 'leagues' || inStats) {
+  if (cfg.page === 'leagues' || cfg.page === 'cups' || inStats) {
     const bar = document.createElement('div');
     bar.className = 'league-bar';
     let html = '';
-    if (inStats) {
-      // Top-level choice inside Stats: Gameweek stats | Player stats
-      html += '<div class="league-pills sec-pills">' +
-        `<a class="lg-pill${cfg.page === 'gwstats' ? ' active' : ''}" href="${LEAGUE_HREF.gwstats[league]}">Gameweek stats</a>` +
-        `<a class="lg-pill${cfg.page === 'players' ? ' active' : ''}" href="${playersHref}">Player stats</a>` +
-        `<a class="lg-pill${cfg.page === 'badges' ? ' active' : ''}" href="${LEAGUE_HREF.badges[league]}">&#11088; &#9899;</a></div>`;
-    }
-    if (cfg.page === 'leagues' || cfg.page === 'gwstats' || cfg.page === 'badges') {
+    // League choice first (Overall | 2nd Chance | mini), matching the league tables;
+    // the Stats sub-choice (Gameweek | Player stats) sits underneath it.
+    if (cfg.page === 'leagues' || cfg.page === 'gwstats' || cfg.page === 'badges' || cfg.page === 'cups') {
       const href = LEAGUE_HREF[cfg.page];
       const pills = [
         { id: 'overall', label: 'Overall' },
@@ -95,6 +91,13 @@ window.topTiers = function (teamCount) {
       if (miniSeen || league === 'mini') pills.push({ id: 'mini', label: MINI_NAME });
       html += '<div class="league-pills">' +
         pills.map(p => `<a class="lg-pill${p.id === league ? ' active' : ''}" href="${href[p.id]}">${p.label}</a>`).join('') + '</div>';
+    }
+    if (inStats) {
+      // Top-level choice inside Stats: Gameweek stats | Player stats
+      html += '<div class="league-pills sec-pills">' +
+        `<a class="lg-pill${cfg.page === 'gwstats' ? ' active' : ''}" href="${LEAGUE_HREF.gwstats[league]}">Gameweek stats</a>` +
+        `<a class="lg-pill${cfg.page === 'players' ? ' active' : ''}" href="${playersHref}">Player stats</a>` +
+        `<a class="lg-pill${cfg.page === 'badges' ? ' active' : ''}" href="${LEAGUE_HREF.badges[league]}">&#11088; &#9899;</a></div>`;
     }
     bar.innerHTML = html;
     // Desktop: pills stay in the sticky header. Phones: sticky header is already
