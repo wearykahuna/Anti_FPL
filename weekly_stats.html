@@ -116,6 +116,7 @@
         <th class="r" data-key="worst" title="Highest (worst) GW score">Worst</th>
         <th class="r" data-key="avg">Average</th>
         <th class="r" data-key="topNAvg" title="Average GW score of the teams currently leading the table">Top N Avg</th>
+        <th class="r" data-key="topNAvg2" title="Average GW score of the teams currently leading the table" hidden>Top N Avg</th>
         <th class="r chip-col" data-key="wc" title="Wildcards played this GW">WC</th>
         <th class="r chip-col" data-key="fh" title="Free Hits played this GW">FH</th>
         <th class="r chip-col" data-key="bb" title="Bench Boosts played this GW">BB</th>
@@ -148,7 +149,7 @@
   let ROWS = [];
   let sortKey = 'gw';
   let sortDir = 1;
-  let TOP_N = null;  // set from the overall league's team count once loaded — never hardcode
+  let TIERS = [];  // top-slice tiers (nav.js topTiers), set from the overall team count once loaded
 
 
   async function sbFetch(table, params = '') {
@@ -329,12 +330,15 @@
         (byGw[r.gw] ||= []).push(r);
       });
 
-      // N for "Top N Avg" — same formula as the live pill, based on the
-      // overall league's team count (this page isn't mini-league scoped).
-      // Stored in TOP_N (not hardcoded) since the team count — and so N —
-      // can change season to season.
-      TOP_N = totalTeams <= 30 ? Math.min(3, totalTeams) : Math.floor(totalTeams * 0.10);
-      document.querySelector('#stats-table th[data-key="topNAvg"]').textContent = `Top ${TOP_N} Avg`;
+      // Top-slice columns — same global tiers as the live pills (nav.js
+      // topTiers), chosen from the overall league's team count (this page
+      // isn't mini-league scoped) so they follow the league season to season.
+      TIERS = topTiers(totalTeams);
+      ['topNAvg', 'topNAvg2'].forEach((key, i) => {
+        const th = document.querySelector(`#stats-table th[data-key="${key}"]`);
+        th.hidden = !TIERS[i];
+        if (TIERS[i]) th.textContent = `${TIERS[i].short} Avg`;
+      });
 
       ROWS = Object.entries(byGw).map(([gw, rows]) => {
         const pts = rows.map(r => r.anti_gw_pts);
@@ -346,11 +350,14 @@
         // currently leading the table (by running total through this GW),
         // averaged on their score for this GW specifically.
         const withTotal = rows.filter(r => typeof r.anti_total === 'number');
-        const gwTopN = withTotal.length <= 30 ? Math.min(3, withTotal.length) : Math.floor(withTotal.length * 0.10);
-        const leaders = [...withTotal].sort((a, b) => a.anti_total - b.anti_total).slice(0, gwTopN);
-        const topNAvg = leaders.length
-          ? leaders.reduce((sum, r) => sum + r.anti_gw_pts, 0) / leaders.length
-          : null;
+        const ranked = [...withTotal].sort((a, b) => a.anti_total - b.anti_total);
+        const [topNAvg, topNAvg2] = [0, 1].map(i => {
+          if (!TIERS[i]) return null;
+          const leaders = ranked.slice(0, TIERS[i].size(withTotal.length));
+          return leaders.length
+            ? leaders.reduce((sum, r) => sum + r.anti_gw_pts, 0) / leaders.length
+            : null;
+        });
 
         // Chips played this GW. active_chip is '' (not null) on a non-chip
         // row, so a plain truthy check is safe.
@@ -364,7 +371,7 @@
         const topVc     = topVcByGw[gw]   || { leaders: [], max: 0 };
         const worstCapt = formatWorstCapt(gw);
 
-        return { gw: Number(gw), teams: rows.length, best, worst, avg, topNAvg,
+        return { gw: Number(gw), teams: rows.length, best, worst, avg, topNAvg, topNAvg2,
                  wc: chips.wildcard, fh: chips.freehit,
                  bb: chips.bboost, tc: chips['3xc'],
                  chipsTotal: chips.wildcard + chips.freehit + chips.bboost + chips['3xc'],
@@ -455,6 +462,7 @@
         <td class="r">${r.worst}</td>
         <td class="r">${r.avg.toFixed(1)}</td>
         <td class="r">${r.topNAvg != null ? r.topNAvg.toFixed(1) : '—'}</td>
+        ${TIERS[1] ? `<td class="r">${r.topNAvg2 != null ? r.topNAvg2.toFixed(1) : '—'}</td>` : ''}
         <td class="r chip-cell wc">${r.wc || '—'}</td>
         <td class="r chip-cell fh">${r.fh || '—'}</td>
         <td class="r chip-cell bb">${r.bb || '—'}</td>
@@ -502,7 +510,11 @@
       { label: 'Best',      data: ROWS.map(r => r.best),      color: '#1a7f4b' },
       { label: 'Worst',     data: ROWS.map(r => r.worst),     color: '#d62828' },
       { label: 'Average',   data: ROWS.map(r => Number(r.avg.toFixed(1))), color: '#b86e00' },
-      { label: `Top ${TOP_N} Avg`, data: ROWS.map(r => r.topNAvg != null ? Number(r.topNAvg.toFixed(1)) : null), color: '#2563eb' },
+      ...TIERS.map((t, i) => ({
+        label: `${t.short} Avg`,
+        data: ROWS.map(r => { const v = i ? r.topNAvg2 : r.topNAvg; return v != null ? Number(v.toFixed(1)) : null; }),
+        color: ['#2563eb', '#7c3aed'][i],
+      })),
     ];
 
     const ctx = document.getElementById('stats-chart').getContext('2d');

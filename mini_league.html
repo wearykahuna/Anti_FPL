@@ -817,12 +817,15 @@
       th.classList.toggle('sorted', th.dataset.key === sortKey);
     });
 
-    // Top-N% Avg GW Score: N = 3 for small leagues (<=30 teams, mini-leagues
-    // always qualify), else floor(10%). Scoped to this mini-league's own teams.
+    // Top-slice Avg GW Score cards — tier rules live in nav.js (window.topTiers).
+    // Scoped to this mini-league's own teams.
     const byRank = [...scores].sort((a, b) => totalOf(a) - totalOf(b));
-    const topN = byRank.length <= 30 ? Math.min(3, byRank.length) : Math.floor(byRank.length * 0.10);
-    const topNPts = byRank.slice(0, topN).map(gwPtsOf);
-    const topNAvg = topNPts.length ? (topNPts.reduce((a, b) => a + b, 0) / topNPts.length).toFixed(1) : '0.0';
+    const nTeams = byRank.length;
+    const topPillsHtml = topTiers(nTeams).map(t => {
+      const pts = byRank.slice(0, t.size(nTeams)).map(gwPtsOf);
+      const a = pts.length ? (pts.reduce((x, y) => x + y, 0) / pts.length).toFixed(1) : '0.0';
+      return `<div class="gw-pill"><strong>${a}</strong>${t.label(nTeams)} Avg GW Score</div>`;
+    }).join('');
 
     // Chips played THIS gameweek. Prefer the selection's active_chip (locked
     // in at the deadline) over the gw_scores row's — gw_scores.active_chip
@@ -855,7 +858,7 @@
         <div class="gw-pill"><strong>${best}</strong>Best GW score</div>
         <div class="gw-pill"><strong>${worst}</strong>Worst GW score</div>
         <div class="gw-pill"><strong>${avg}</strong>GW average</div>
-        <div class="gw-pill"><strong>${topNAvg}</strong>Top ${topN} Avg GW Score</div>
+        ${topPillsHtml}
         <div class="gw-pill" title="Chips played by this table's teams in GW${gw} — click a count to filter the table">
           <strong>${chipsActive}</strong>Chips active &middot; ${chipBreakdown}${chipClearHtml}
         </div>

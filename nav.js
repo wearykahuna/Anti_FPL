@@ -7,6 +7,28 @@
    ticker: render the live badge / updated time / GW picker slots
    The mini league is deliberately NOT in the main nav: it only appears once
    someone has opened its direct link (remembered for the browser session). */
+/* Global "Top slice" logic (shared by every page's Top-N Avg GW Score card /
+   column). Tiered by league size — one place to change it for all seasons:
+     <= 30 teams  : Top 3
+     31 - 300     : Top 10%   (floor, min 3)
+     > 300        : Top 10 (fixed) + Top 10%
+   topTiers(teamCount) -> [{ short, label, size(teams) }]. The tier SET is
+   chosen from teamCount (the header/pill); size(teams) re-applies that tier's
+   rule to any team count (e.g. a single GW's rows), clamped to the table. */
+window.topTiers = function (teamCount) {
+  const fixed = k => ({
+    short: `Top ${k}`,
+    size: t => Math.min(k, t),
+    label: t => `Top ${Math.min(k, t)}`,
+  });
+  const pct = {
+    short: 'Top 10%',
+    size: t => Math.min(t, Math.max(3, Math.floor(t * 0.10))),
+    label: t => `Top 10% (${Math.min(t, Math.max(3, Math.floor(t * 0.10)))})`,
+  };
+  return teamCount <= 30 ? [fixed(3)] : teamCount <= 300 ? [pct] : [fixed(10), pct];
+};
+
 (function () {
   const MINI_NAME = 'The next Badly drawn boy';
   const cfg  = window.NAV || {};
