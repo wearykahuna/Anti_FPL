@@ -11,12 +11,11 @@ name: 2nd Chance
 #           few seconds when there is nothing to do, and in steady state makes
 #           no per-team FPL API calls.
 
+# Triggered by cron-job.org (workflow_dispatch), NOT by a GitHub `schedule:` —
+# GitHub drops scheduled runs under load (see live.yml). cron-job.org job:
+# every 5 min during match windows, every 30-60 min otherwise (see README §5).
+# The task recomputes from scratch, so a missed run costs freshness only.
 on:
-  schedule:
-    # Every 15 min, off the top of the hour. GitHub drops some scheduled runs
-    # under load; the task recomputes from scratch so a dropped run costs
-    # freshness, never correctness.
-    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
 concurrency:

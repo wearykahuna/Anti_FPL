@@ -6,3 +6,7 @@ notes.txt
 __pycache__/
 *.pyc
 .pytest_cache/
+
+
+#readme
+readme.md
