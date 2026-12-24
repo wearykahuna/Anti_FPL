@@ -134,6 +134,14 @@
   const SEASON_2C  = SEASON + '-2C';
   const START_GW   = 20;
   const LEAGUE     = window.NAV.league;           // overall | second | mini
+  // 2nd Chance badges carry a small "2nd" tag so they never read as main-game ones.
+  const G = LEAGUE === 'second'
+    ? { star: '<span class="b2">&#11088;</span>', dot: '<span class="b2">&#9899;</span>' }
+    : { star: '&#11088;', dot: '&#9899;' };
+  if (LEAGUE === 'second') document.addEventListener('DOMContentLoaded', () => {
+    ['f-star', 'f-dot', 'f-both'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = el.innerHTML.replace(/\u2B50/g, G.star).replace(/\u26AB/g, G.dot); });
+    document.querySelectorAll('th[data-key="stars"], th[data-key="dots"]').forEach(th => { th.innerHTML = th.innerHTML.replace(/\u2B50/g, G.star).replace(/\u26AB/g, G.dot); });
+  });
 
   let ROWS = [];
   let sortKey = 'stars', sortDir = -1;
@@ -361,7 +369,7 @@
     if (data.sel) data.sel._gw = b.gw;
     target.innerHTML =
       `<div class="sp-head"><div class="sp-name">${esc(row.team)}</div>
-         <div class="sp-sub">${b.type === 'star' ? '&#11088; Lowest' : '&#9899; Highest'} score of GW${b.gw} &middot; anti score <b>${b.pts}</b>
+         <div class="sp-sub">${b.type === 'star' ? G.star + ' Lowest' : G.dot + ' Highest'} score of GW${b.gw} &middot; anti score <b>${b.pts}</b>
          &middot; <a target="_blank" rel="noopener" href="https://fantasy.premierleague.com/entry/${row.team_id}/event/${b.gw}">view on FPL &rarr;</a></div></div>` +
       squadHtml(data);
   }
@@ -400,7 +408,7 @@
           `<button type="button" class="bdg${selected && selected.tid === r.team_id && selected.gw === b.gw && selected.type === b.type ? ' sel' : ''}"
               data-t="${r.team_id}" data-g="${b.gw}" data-k="${b.type}"
               title="${b.type === 'star' ? 'Lowest' : 'Highest'} score of GW${b.gw} — click to see the team">
-              <span>${b.type === 'star' ? '&#11088;' : '&#9899;'} <span class="gw">GW${b.gw}</span></span><span class="bp">${b.pts}</span></button>`
+              <span>${b.type === 'star' ? G.star : G.dot} <span class="gw">GW${b.gw}</span></span><span class="bp">${b.pts}</span></button>`
         ).join('')}</div></td>
       </tr>${selected && selected.tid === r.team_id && !isWide()
         ? '<tr class="detail-row"><td colspan="4"><div class="inline-squad"></div></td></tr>' : ''}`).join('')

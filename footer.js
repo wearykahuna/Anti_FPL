@@ -20,8 +20,9 @@
   const brand = '<span style="font-weight:800"><span style="color:#000">anti</span><span style="color:#d62828">fpl</span></span>';
   const fb = '<a href="mailto:feedback@antifpl.com" style="color:#d62828">feedback@antifpl.com</a>';
   const about =
-    '<section id="about" aria-labelledby="about-h" style="max-width:720px;margin:0 0 18px;font-size:0.86rem;line-height:1.65;color:#444">' +
-      `<h2 id="about-h" style="font-size:0.95rem;margin:0 0 6px;color:#111">About ${brand}</h2>` +
+    '<details id="about" style="max-width:720px;margin:0 0 14px;font-size:0.86rem;line-height:1.65;color:#444">' +
+      `<summary style="cursor:pointer;font-size:0.92rem;font-weight:700;color:#111;padding:4px 0">About ${brand}</summary>` +
+      '<div style="padding-top:6px">' +
       '<p style="margin:0 0 8px">Anti FPL is a fun alternative to FPL (Fantasy Premier League). A small community has been ' +
       'playing it in various guises over the years, growing out of places like Reddit and Discord, and many who have played ' +
       'for years have got the tactics down to an art form. It offers a different challenge to the main game, and its rules ' +
@@ -30,7 +31,7 @@
       'The feedback was positive, so this more public version has been created as a hobby and passion project, to see if ' +
       'others are interested.</p>' +
       `<p style="margin:0">Hope you enjoy it. Feedback is always welcome: ${fb}. Cheers, James</p>` +
-    '</section>';
+    '</div></details>';
   f.innerHTML = about +
     '<nav aria-label="Site information" style="margin-bottom:8px">' +
       link('#about', 'About') + link('mailto:feedback@antifpl.com', 'Feedback') +
@@ -49,4 +50,8 @@
     f.appendChild(p);
   }
   document.body.appendChild(f);
+  // The footer's "About" link (and a #about address) opens the collapsed section.
+  const det = f.querySelector('#about');
+  f.querySelector('a[href="#about"]').addEventListener('click', () => { det.open = true; });
+  if (location.hash === '#about') det.open = true;
 })();

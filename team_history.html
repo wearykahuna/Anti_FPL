@@ -379,7 +379,8 @@
         chipRow('Triple Captain', '3xc');
 
       document.getElementById('tbody').innerHTML = gwRows.map(r => {
-        const badges = `${r.badge_star ? '⭐' : ''}${r.badge_circle ? '⚫' : ''}`;
+        const g = c => SC ? `<span class="b2">${c}</span>` : c;   // 2nd Chance badges carry the "2nd" tag
+        const badges = `${r.badge_star ? g('⭐') : ''}${r.badge_circle ? g('⚫') : ''}`;
         return `
         <tr id="gw-row-${r.gw}">
           <td>${r.gw}</td>

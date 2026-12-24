@@ -19,9 +19,12 @@
       padding: 7px 16px; border-radius: 99px; border: 1px solid var(--border); background: #fff; color: #555;
     }
     .fmt button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: #fff; }
-    .explain { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 0 0 16px;
+    .explain { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 0 0 12px;
                font-size: 0.86rem; color: #444; }
     .explain p { margin: 0 0 6px; } .explain p:last-child { margin: 0; }
+    .cutoff { border-left: 4px solid var(--accent); background: #fdf3f3; border-radius: 6px; padding: 10px 14px;
+              margin: 0 0 16px; font-size: 0.9rem; }
+    .cutoff strong { color: var(--accent); }
     .preview-note { display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
                     color: var(--warn); border: 1px solid var(--warn); border-radius: 99px; padding: 2px 9px; margin-bottom: 8px; }
     #status { font-weight: 600; margin: 0 0 4px; }
@@ -37,25 +40,11 @@
     #tip b { display: block; margin-bottom: 4px; }
     .row { display: flex; justify-content: space-between; gap: 12px; }
     .row span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .cups h2 { font-size: 16px; margin: 20px 0 6px; }
-    .board .row { padding: 7px 8px; border-bottom: 1px solid var(--border); }
-    .board .row span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--muted); }
-    .board .out { background: #fdeeee; }
-    .board .line { padding: 4px 8px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
 
-    /* Knockout preview */
-    .ko-round { margin: 0 0 16px; }
-    .ko-round h3 { font-size: 0.92rem; margin: 0 0 6px; }
-    .ko-round h3 small { font-weight: 400; color: var(--muted); }
-    .tie { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center;
-           padding: 7px 8px; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
-    .tie .v { color: var(--muted); font-size: 0.75rem; }
-    .tie .b { text-align: right; }
-    .tie .seed { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
-    .tie .b .seed { margin: 0 0 0 6px; }
-    .tie span.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; max-width: 100%; vertical-align: bottom; }
-    .ko-later { font-size: 0.86rem; color: #444; }
-    .ko-later li { margin: 0 0 4px; }
+    /* Knockout summary */
+    .ko-plan { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; font-size: 0.92rem; }
+    .ko-plan p { margin: 0 0 8px; } .ko-plan p:last-child { margin: 0; }
+    .ko-rounds { font-size: 0.86rem; color: #444; }
     #err { color: var(--accent); }
   </style>
 </head>
@@ -72,6 +61,7 @@
   </div>
 
   <div class="explain" id="explain"></div>
+  <div class="cutoff" id="cutoff" hidden></div>
 
   <p id="err" hidden></p>
   <span class="preview-note" id="previewNote" hidden>Preview: not final</span>
@@ -80,54 +70,41 @@
 
   <section id="elim">
     <div id="chart"><svg id="svg" role="group" aria-label="Elimination cup: teams left each gameweek"></svg><div id="tip" hidden></div></div>
-    <h2 id="boardTitle"></h2>
-    <div id="board" class="board"></div>
   </section>
 
-  <section id="ko" hidden></section>
+  <section id="ko" hidden><div class="ko-plan" id="koPlan"></div></section>
 </main>
 
 <script>
 (function () {
   const SUPABASE_URL = 'https://qudcjhmbextpfdgdxihs.supabase.co';
   const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1ZGNqaG1iZXh0cGZkZ2R4aWhzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2MjEzMTQsImV4cCI6MjA5NDE5NzMxNH0.TRapf8KXSpM2XPrzprIhObi5cp0Sxt2wxel9novZRMA';
-  const SEASON = '2026/27', SEASON_2C = SEASON + '-2C';
+  const SEASON = '2026/27';
   const MINI_INVITE = 'KINGANTI2627';
-  const FIRST = 21, FINAL = 38, SC_START = 20;
-  const KO_LOCK_GW = 28;                       // [default] knockout entries lock once GW28 is final
+  const FIRST = 21, FINAL = 38;
   const LEAGUE = window.NAV.league;            // overall | second | mini
   const LEAGUE_NAME = { overall: 'Overall', second: '2nd Chance', mini: 'mini league' }[LEAGUE];
   const $ = id => document.getElementById(id);
 
-  /* ── Rules (mirror of the reference logic in the cups spec, section 4) ── */
+  /* ── Rules (mirror of the reference logic in the cups spec, section 4) ──
+     Entry cut-off for every cup: once the gameweek BEFORE the cup's first
+     gameweek is final. */
   function schedule(n) {
     const start = Math.max(FIRST, FINAL - (n - 2)), weeks = FINAL - start;
     const base = weeks ? Math.floor((n - 2) / weeks) : 0, extra = weeks ? (n - 2) % weeks : 0;
     let left = n;
     return Array.from({ length: weeks + 1 }, (_, i) => {
-      const chop = i < weeks ? base + (i < extra ? 1 : 0) : 0;
-      const week = { gw: start + i, left, chop, rows: [] };
-      left -= chop;
+      const out = i < weeks ? base + (i < extra ? 1 : 0) : 0;
+      const week = { gw: start + i, left, out, rows: [] };
+      left -= out;
       return week;
     });
-  }
-  function bracketOrder(size) {
-    let order = [1];
-    while (order.length < size) {
-      const m = order.length * 2 + 1;
-      order = order.flatMap(s => [s, m - s]);
-    }
-    return order;
   }
   function knockoutPlan(n) {
     const size = 2 ** Math.floor(Math.log2(n));
     const ties = n - size;
     const rounds = Math.log2(size) + (ties ? 1 : 0);
-    const prelims = [];
-    for (let s = size - ties + 1; s <= size; s++) prelims.push([s, 2 * size + 1 - s]);
-    const order = bracketOrder(size), first = [];
-    for (let i = 0; i < order.length; i += 2) first.push([order[i], order[i + 1]]);
-    return { size, ties, rounds, startGw: FINAL - rounds + 1, byes: ties ? size - ties : 0, prelims, first };
+    return { size, ties, startGw: FINAL - rounds + 1, byes: ties ? size - ties : 0 };
   }
   const roundName = k => ({ 2: 'Final', 4: 'Semi-finals', 8: 'Quarter-finals' })[k] || `Last ${k}`;
 
@@ -147,45 +124,25 @@
 
   async function loadData() {
     const [gws, teams] = await Promise.all([
-      sb('gameweeks', `season=eq.${enc(SEASON)}&select=gw,deadline,is_current,is_finished`),
-      sb('teams', `season=in.(${enc(SEASON)},${enc(SEASON_2C)})&select=team_id,season,team_name,eligible`),
+      sb('gameweeks', `season=eq.${enc(SEASON)}&select=gw,is_current,is_finished`),
+      sb('teams', `season=eq.${enc(SEASON)}&eligible=eq.true&select=team_id`),
     ]);
     const cur = gws.find(g => g.is_current) || {};
-    const deadlineOf = gw => (gws.find(g => g.gw === gw) || {}).deadline;
-    const nameOf = new Map();
-    teams.filter(t => t.season === SEASON_2C).forEach(t => nameOf.set(t.team_id, t.team_name));
-    teams.filter(t => t.season === SEASON).forEach(t => nameOf.set(t.team_id, t.team_name));
-    const eligible = new Set(teams.filter(t => t.season === SEASON && t.eligible).map(t => t.team_id));
-
-    let elimIds, koIds;
+    const eligible = new Set(teams.map(t => t.team_id));
+    let elimN, koN;
     if (LEAGUE === 'overall') {
-      elimIds = koIds = [...eligible];
+      elimN = koN = eligible.size;
     } else if (LEAGUE === 'mini') {
       const ml = await sb('mini_leagues', `season=eq.${enc(SEASON)}&invite_code=eq.${MINI_INVITE}&select=id`);
       const mem = ml.length ? await sb('mini_league_members', `mini_league_id=eq.${ml[0].id}&season=eq.${enc(SEASON)}&select=team_id`) : [];
-      elimIds = koIds = mem.map(m => m.team_id).filter(id => eligible.has(id));
+      elimN = koN = mem.filter(m => eligible.has(m.team_id)).length;
     } else {
       const ent = await sb('second_chance_entries', `season=eq.${enc(SEASON)}&select=team_id,started_event`);
-      koIds = ent.map(e => e.team_id);
-      // [default] elimination: teams that start by GW21 can enter; later joiners cannot.
-      elimIds = ent.filter(e => e.started_event == null || e.started_event <= FIRST).map(e => e.team_id);
+      koN = ent.length;
+      // Teams that start by GW21 can enter the elimination cup; later joiners cannot.
+      elimN = ent.filter(e => e.started_event == null || e.started_event <= FIRST).length;
     }
-
-    // League position for "if it started today" knockout seeds (lower total = better).
-    let standings = null;
-    if (LEAGUE !== 'second') {
-      const rows = await sb('gw_scores', `season=eq.${enc(SEASON)}&select=team_id,gw,anti_total`);
-      const latest = new Map();
-      rows.forEach(r => { const p = latest.get(r.team_id); if (!p || r.gw > p.gw) latest.set(r.team_id, r); });
-      standings = koIds.filter(id => latest.has(id))
-        .sort((a, b) => latest.get(a).anti_total - latest.get(b).anti_total || a - b);
-    } else if ((cur.gw || 0) >= SC_START && cur.is_finished) {
-      const rows = await sb('gw_scores', `season=in.(${enc(SEASON)},${enc(SEASON_2C)})&gw=gte.${SC_START}&select=team_id,anti_gw_pts`);
-      const tot = new Map();
-      rows.forEach(r => { if (koIds.includes(r.team_id)) tot.set(r.team_id, (tot.get(r.team_id) || 0) + (r.anti_gw_pts || 0)); });
-      standings = koIds.filter(id => tot.has(id)).sort((a, b) => tot.get(a) - tot.get(b) || a - b);
-    }
-    return { cur, deadlineOf, nameOf, elimIds, koIds, standings };
+    return { cur, elimN, koN };
   }
 
   /* ── Elimination chart (from the agreed demo; data now real) ── */
@@ -204,19 +161,19 @@
       const st = stateOf(w), future = st === 'future', live = st === 'live';
       const x0 = cw * i, cx = x0 + cw / 2, x = cx - bw / 2;
       const h = Math.max(8, w.left / n * max), y = base - h;
-      const red = w.chop ? Math.max(4, w.chop / w.left * h) : 0;
-      const body = w.chop ? (future ? '#efefef' : '#cfcfcf') : (future ? '#cfe6da' : '#1a7f4b');
+      const red = w.out ? Math.max(4, w.out / w.left * h) : 0;
+      const body = w.out ? (future ? '#efefef' : '#cfcfcf') : (future ? '#cfe6da' : '#1a7f4b');
       const cap = future ? '#f6cccc' : '#d62828';
-      const label = `Gameweek ${w.gw}${live ? ', live' : ''}: ${w.left} teams, ` + (w.chop ? `${w.chop} chopped` : 'final');
+      const label = `Gameweek ${w.gw}${live ? ', live' : ''}: ${w.left} teams, ` + (w.out ? `${w.out} eliminated` : 'final');
       return `<g class="col" data-i="${i}" tabindex="0" role="button" aria-label="${label}">`
         + (live ? `<rect x="${x0}" y="0" width="${cw}" height="${H}" fill="#fdeeee"/>` : '')
         + `<rect class="hit" x="${x0}" y="0" width="${cw}" height="${H}" fill="transparent"/>`
         + `<rect x="${x}" y="${y}" width="${bw}" height="${h}" fill="${body}"/>`
-        + (w.chop ? `<rect x="${x}" y="${y}" width="${bw}" height="${red}" fill="${cap}"/>` : '')
+        + (w.out ? `<rect x="${x}" y="${y}" width="${bw}" height="${red}" fill="${cap}"/>` : '')
         + (live ? `<rect x="${x}" y="${y}" width="${bw}" height="${h}" fill="none" stroke="#111" stroke-width="2"/>` : '')
         + text(cx, y - 19, w.left, small ? 11 : 14, future ? '#666' : '#111', 700)
-        + (w.chop ? text(cx, y - 6, '−' + w.chop, small ? 10 : 12, future ? '#666' : '#c22020')
-                  : small ? '' : text(cx, y - 6, 'final', 12, '#1a7f4b'))
+        + (w.out ? text(cx, y - 6, '−' + w.out, small ? 10 : 12, future ? '#666' : '#c22020')
+                 : small ? '' : text(cx, y - 6, 'final', 12, '#1a7f4b'))
         + text(cx, base + 18, w.gw, small ? 10 : 12, live ? '#c22020' : '#666', live ? 700 : 400)
         + (live ? text(cx, base + 34, 'LIVE', small ? 9 : 11, '#c22020', 700) : '')
         + '</g>';
@@ -225,9 +182,9 @@
   }
 
   // Names go in with textContent, never innerHTML.
-  function row(name, pts, cls) {
+  function row(name, pts) {
     const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span');
-    d.className = 'row ' + (cls || ''); a.textContent = name; b.textContent = pts;
+    d.className = 'row'; a.textContent = name; b.textContent = pts;
     d.append(a, b);
     return d;
   }
@@ -237,13 +194,13 @@
     const w = weeks[i], st = stateOf(w), tip = $('tip'), title = document.createElement('b');
     tip.replaceChildren(title);
     if (st === 'future' || !w.rows.length) {
-      title.textContent = `GW${w.gw}: ` + (w.chop ? `${w.chop} of ${w.left} will be chopped` : 'the final, last 2 teams');
-    } else if (!w.chop) {
+      title.textContent = `GW${w.gw}: ` + (w.out ? `${w.out} of ${w.left} will be eliminated` : 'the final, last 2 teams');
+    } else if (!w.out) {
       title.textContent = `GW${w.gw}: the final` + (st === 'live' ? ' (live)' : '');
       [...w.rows].reverse().forEach(r => tip.append(row(r.name, r.pts)));
     } else {
-      title.textContent = `GW${w.gw}: ` + (st === 'live' ? 'in the chop zone now' : 'chopped');
-      w.rows.slice(0, w.chop).forEach(r => tip.append(row(r.name, r.pts)));
+      title.textContent = `GW${w.gw}: ` + (st === 'live' ? 'in the elimination zone now' : 'eliminated');
+      w.rows.slice(0, w.out).forEach(r => tip.append(row(r.name, r.pts)));
     }
     tip.hidden = false;
     const W = $('chart').clientWidth, cw = W / weeks.length, mid = cw * (i + .5), tw = tip.offsetWidth;
@@ -256,100 +213,65 @@
     document.querySelectorAll('g.col.open').forEach(g => g.classList.remove('open'));
   }
 
-  // UK time, labelled GMT or BST (browsers disagree on short zone names, e.g. "GMT+0").
-  const fmtDeadline = iso => {
-    if (!iso) return '';
-    const d = new Date(iso);
-    const opts = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
-    const uk = d.toLocaleString('en-GB', { ...opts, timeZone: 'Europe/London' });
-    return uk + (uk === d.toLocaleString('en-GB', { ...opts, timeZone: 'UTC' }) ? ' GMT' : ' BST');
-  };
+  function setCutoff(lockGw, startGw) {
+    const c = $('cutoff');
+    c.hidden = false;
+    c.innerHTML = '';
+    const s = document.createElement('strong'); s.textContent = 'Entry cut-off: ';
+    c.append(s, document.createTextNode(
+      `entries for this cup lock once GW${lockGw} is final, the gameweek before it starts in GW${startGw}. ` +
+      'Anyone in the league after that is not in the cup.'));
+  }
 
   function drawElim() {
-    const n = D.elimIds.length;
+    const n = D.elimN;
     $('previewNote').hidden = true;
-    if (n < 2) { weeks = []; drawChart(); $('status').textContent = `Not enough entrants yet for the ${LEAGUE_NAME} elimination cup.`; $('substatus').textContent = ''; $('board').replaceChildren(); $('boardTitle').textContent = ''; return; }
+    if (n < 2) { weeks = []; drawChart(); $('cutoff').hidden = true; $('status').textContent = `Not enough entrants yet for the ${LEAGUE_NAME} elimination cup.`; $('substatus').textContent = ''; return; }
     weeks = schedule(n);
     now = D.cur.gw || 0;
     const start = weeks[0].gw;
+    setCutoff(start - 1, start);
     drawChart();
-    const board = $('board');
-    board.replaceChildren();
     if (now < start) {
       $('previewNote').hidden = false;
-      $('status').textContent = `Starts in GW${start} with ${n} teams` + (weeks[0].chop ? `: ${weeks[0].chop} chopped in the first week.` : '.');
-      $('substatus').textContent = `Entries lock at the GW${start} deadline (${fmtDeadline(D.deadlineOf(start))}). Until then the numbers can change.`;
-      $('boardTitle').textContent = `Entrants so far (${n})`;
-      D.elimIds.map(id => D.nameOf.get(id) || `Team ${id}`).sort((a, b) => a.localeCompare(b))
-        .forEach(name => board.append(row(name, '')));
+      $('status').textContent = `Starts in GW${start} with ${n} teams so far: ${weeks[0].out} eliminated in the first week.`;
+      $('substatus').textContent = 'The numbers can still change until entries lock. Tap or hover a column to see how many go each week.';
     } else {
-      $('status').textContent = `GW${now}: ${LEAGUE_NAME} elimination cup is under way.`;
-      $('substatus').textContent = 'Live chops and results appear here once the cup engine is switched on.';
-      $('boardTitle').textContent = '';
+      $('status').textContent = `GW${now}: the ${LEAGUE_NAME} elimination cup is under way.`;
+      $('substatus').textContent = 'Live eliminations and results appear here once the cup engine is switched on.';
     }
-  }
-
-  /* ── Knockout preview ── */
-  function tieEl(a, b, seedName) {
-    const d = document.createElement('div'); d.className = 'tie';
-    const side = (s, cls) => {
-      const el = document.createElement('div'); el.className = cls;
-      const seed = document.createElement('span'); seed.className = 'seed'; seed.textContent = typeof s === 'number' ? s : '';
-      const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = seedName(s);
-      cls === 'b' ? el.append(nm, seed) : el.append(seed, nm);
-      return el;
-    };
-    const v = document.createElement('span'); v.className = 'v'; v.textContent = 'v';
-    d.append(side(a, 'a'), v, side(b, 'b'));
-    return d;
   }
 
   function drawKo() {
-    const ko = $('ko'); ko.replaceChildren();
-    const n = D.koIds.length;
+    const box = $('koPlan'); box.replaceChildren();
+    const n = D.koN;
     $('previewNote').hidden = false;
-    if (n < 2) { $('status').textContent = `Not enough entrants yet for the ${LEAGUE_NAME} knockout cup.`; $('substatus').textContent = ''; return; }
+    if (n < 2) { $('cutoff').hidden = true; $('status').textContent = `Not enough entrants yet for the ${LEAGUE_NAME} knockout cup.`; $('substatus').textContent = ''; return; }
     const p = knockoutPlan(n);
-    $('status').textContent = `If it started today: ${n} teams, ` +
-      (p.ties ? `a prelim round in GW${p.startGw} (${p.ties} ties, top ${p.byes} seeds get byes), ` : '') +
-      `final in GW${FINAL}.`;
-    $('substatus').textContent = LEAGUE === 'second'
-      ? `Entries lock once GW${KO_LOCK_GW} is final. Seeds come from the 2nd Chance table after the gameweek before the cup starts.`
-      : `Entries lock once GW${KO_LOCK_GW} is final. Seeds come from the table after GW${p.startGw - 1}; below is today's table.`;
-
-    const seeds = D.standings;                       // index 0 = seed 1
-    const nameOfSeed = s => typeof s !== 'number' ? s
-      : seeds && seeds[s - 1] != null ? (D.nameOf.get(seeds[s - 1]) || `Team ${seeds[s - 1]}`) : `Seed ${s}`;
-    const prelimOf = new Map(p.prelims.map(([a, b]) => [a, b]));
-
-    const section = (title, gw, ties) => {
-      const r = document.createElement('div'); r.className = 'ko-round';
-      const h = document.createElement('h3'); h.textContent = title + ' ';
-      const sm = document.createElement('small'); sm.textContent = `GW${gw}`; h.append(sm);
-      r.append(h); ties.forEach(t => r.append(t)); ko.append(r);
-    };
+    setCutoff(p.startGw - 1, p.startGw);
+    $('status').textContent = `If it started today: ${n} teams.`;
+    $('substatus').textContent = `Seeds are fixed from the ${LEAGUE === 'second' ? '2nd Chance ' : ''}table once GW${p.startGw - 1} is final. Pairings are revealed then.`;
+    const para = t => { const el = document.createElement('p'); el.textContent = t; box.append(el); };
     let gw = p.startGw;
     if (p.ties) {
-      section('Prelim round', gw++, p.prelims.map(([a, b]) => tieEl(a, b, nameOfSeed)));
+      para(`League positions ${p.byes + 1} to ${n} play a preliminary round in GW${gw}: top plays bottom among them, ${p.ties} ties.`);
+      para(`Positions 1 to ${p.byes} skip it and go straight into the ${roundName(p.size)} in GW${gw + 1}.`);
+      gw++;
+    } else {
+      para(`All ${n} teams go straight into the ${roundName(p.size)} in GW${gw}.`);
     }
-    section(roundName(p.size), gw++, p.first.map(([a, b]) => {
-      const label = s => prelimOf.has(s) ? `Winner of ${s} v ${prelimOf.get(s)}` : s;
-      return tieEl(label(a), label(b), s => typeof s === 'number' ? nameOfSeed(s) : s);
-    }));
-    const later = document.createElement('ul'); later.className = 'ko-later';
-    for (let k = p.size / 2; k >= 2; k /= 2) {
-      const li = document.createElement('li'); li.textContent = `${roundName(k)}: GW${gw++}`; later.append(li);
-    }
-    if (later.children.length) ko.append(later);
+    const rounds = [];
+    for (let k = p.size; k >= 2; k /= 2) rounds.push(`${roundName(k)} GW${gw++}`);
+    const r = document.createElement('p'); r.className = 'ko-rounds'; r.textContent = rounds.join(' · ');
+    box.append(r);
   }
 
   /* ── Page ── */
   function explain() {
-    const e = $('explain');
-    e.innerHTML = fmt === 'elim'
-      ? '<p><strong>Elimination cup.</strong> Every gameweek, everyone still in is ranked on that week\'s Anti score. The <strong>highest</strong> scores are chopped. The last two meet in the GW38 final, and the lower score wins.</p>' +
+    $('explain').innerHTML = fmt === 'elim'
+      ? '<p><strong>Elimination cup.</strong> Every gameweek, everyone still in is ranked on that week\'s Anti score. The <strong>highest</strong> scores are eliminated. The last two meet in the GW38 final, and the lower score wins.</p>' +
         '<p>Ties are split by captain points, then vice-captain points, then penalties, then league position (lower is better each time).</p>'
-      : '<p><strong>Knockout cup.</strong> Seeded from the league table: top plays bottom. One gameweek per round, and the lower Anti score goes through. A prelim round trims the field to 64, 32, 16 or 8, with byes for the top seeds. The final is in GW38.</p>' +
+      : '<p><strong>Knockout cup.</strong> Seeded from the league table: top plays bottom. One gameweek per round, and the lower Anti score goes through. If needed, a preliminary round trims the field to 64, 32, 16 or 8, with byes for the top seeds. The final is in GW38.</p>' +
         '<p>Ties are split by captain points, then vice-captain points, then penalties, then league position.</p>';
   }
   function render() {
@@ -365,7 +287,7 @@
     try {
       D = await loadData();
       $('err').hidden = true;
-      if (fmt === 'elim') { drawElim(); } else { drawKo(); }   // keeps an open tooltip open
+      fmt === 'elim' ? drawElim() : drawKo();      // keeps an open tooltip open
     } catch (e) {
       $('err').hidden = false; $('err').textContent = 'Could not load cup data. Retrying shortly.';
       console.error(e);

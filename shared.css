@@ -54,18 +54,24 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:1
                           white-space: nowrap; background: #fff; }
 
 /* Social icons: small, grey, top right under the live badge / GW picker */
-.hdr-right { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.hdr-right { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .hdr-right .hdr-meta { margin-left: 0; }
-.hdr-social { display: flex; gap: 12px; line-height: 0; }
+.hdr-social { display: flex; gap: 16px; line-height: 0; }
 .hdr-social a { color: #a3a3a3; transition: color .15s; }
 .hdr-social a:hover, .hdr-social a:focus-visible { color: #555; outline: none; }
-.hdr-social svg { width: 15px; height: 15px; fill: currentColor; display: block; }
+.hdr-social svg { width: 19px; height: 19px; fill: currentColor; display: block; }
 @media (max-width: 700px) {
-  .hdr-right { flex: 1 1 0; min-width: 0; gap: 4px; }
+  .hdr-right { flex: 1 1 0; min-width: 0; gap: 7px; }
   .hdr-right .hdr-meta { flex: 0 1 auto; }
-  .hdr-social { gap: 10px; }
-  .hdr-social svg { width: 13px; height: 13px; }
+  .hdr-social { gap: 14px; }
+  .hdr-social svg { width: 16px; height: 16px; }
 }
+
+/* 2nd Chance badges: the usual star / dot with a small "2nd" tag hanging off it */
+.b2 { position: relative; display: inline-block; margin-right: 0.55em; }
+.b2::after { content: '2nd'; position: absolute; right: -0.62em; bottom: -0.28em; font-size: 0.5em; font-weight: 800;
+             line-height: 1; letter-spacing: -0.02em; color: #111; background: #fff; border-radius: 3px; padding: 0 1px;
+             font-family: var(--font); font-style: normal; }
 
 /* League selector pills — inside the sticky header */
 .league-bar { max-width: 1500px; margin: 0 auto; padding: 12px 16px 14px; }

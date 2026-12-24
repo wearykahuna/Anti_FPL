@@ -985,10 +985,10 @@
       const badges      = window.weeklyBadges?.[s.team_id];
       const provBadges  = window.provisionalBadges?.[s.team_id];
       const confirmedBadgeHtml = badges
-        ? `${badges.stars > 0 ? `<span title="Lowest score of the week ×${badges.stars}">${'⭐'.repeat(badges.stars)}</span>` : ''}${badges.circles > 0 ? `<span title="Highest score of the week ×${badges.circles}">${'⚫'.repeat(badges.circles)}</span>` : ''}`
+        ? `${badges.stars > 0 ? `<span title="Lowest score of the week ×${badges.stars}">${'<span class="b2">⭐</span>'.repeat(badges.stars)}</span>` : ''}${badges.circles > 0 ? `<span title="Highest score of the week ×${badges.circles}">${'<span class="b2">⚫</span>'.repeat(badges.circles)}</span>` : ''}`
         : '';
       const provisionalBadgeHtml = provBadges
-        ? `${provBadges.star ? `<span class="badge-provisional" title="Provisional — lowest score this week, not yet confirmed">⭐</span>` : ''}${provBadges.circle ? `<span class="badge-provisional" title="Provisional — highest score this week, not yet confirmed">⚫</span>` : ''}`
+        ? `${provBadges.star ? `<span class="badge-provisional" title="Provisional — lowest score this week, not yet confirmed"><span class="b2">⭐</span></span>` : ''}${provBadges.circle ? `<span class="badge-provisional" title="Provisional — highest score this week, not yet confirmed"><span class="b2">⚫</span></span>` : ''}`
         : '';
       const badgeHtml = confirmedBadgeHtml + provisionalBadgeHtml;
 

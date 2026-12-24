@@ -36,6 +36,11 @@
     .rule-pts{font-family:var(--mono);font-weight:700;font-size:1.05rem;color:var(--accent);
               white-space:nowrap;flex-shrink:0}
 
+    .chip-card{display:block}
+    .chip-subs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+    .chip-sub{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border:1px solid var(--border);border-radius:8px;padding:12px 14px;background:#fafafa}
+    @media (max-width:600px){.chip-subs{grid-template-columns:1fr}}
+
     .note-list{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px 20px}
     .note-list li{font-size:0.84rem;line-height:1.7;color:var(--text);margin-left:18px}
     .note-list li::marker{color:var(--muted)}
@@ -109,12 +114,19 @@
     <div class="rule-pts">+25 pts</div>
   </div>
 
-  <div class="rule-card">
-    <div>
-      <div class="rule-name">Unused Chip</div>
-      <div class="rule-desc">Per required chip (Bench Boost, Triple Captain, Free Hit). Wildcard is exempt. FPL issues each chip twice a season so there are two deadlines: <strong>GW19</strong> and <strong>GW38</strong>. Each chip still unused at a deadline costs: <strong>Bench Boost +40</strong>, Triple Captain +25, Free Hit +25. Not playing your chips also makes you <strong>ineligible to win</strong>, and is generally not in the spirit of the game. Next season is likely to be harsher.</div>
+  <div class="rule-card chip-card">
+    <div class="rule-name">Unused chips</div>
+    <div class="rule-desc">Wildcards are exempt from a penalty. FPL issues each of the other chips twice a season, so there are two deadlines: <strong>GW19</strong> and <strong>GW38</strong>. Any chip still unused at a deadline is penalised as below. Not playing your chips also makes you <strong>ineligible to win</strong>, and is generally not in the spirit of the game. Next season is likely to be harsher.</div>
+    <div class="chip-subs">
+      <div class="chip-sub">
+        <div><div class="rule-name">Bench Boost</div><div class="rule-desc">For each unused Bench Boost at a deadline.</div></div>
+        <div class="rule-pts">+40 pts</div>
+      </div>
+      <div class="chip-sub">
+        <div><div class="rule-name">Free Hit &amp; Triple Captain</div><div class="rule-desc">For each of these still unused at a deadline.</div></div>
+        <div class="rule-pts">+25 pts each</div>
+      </div>
     </div>
-    <div class="rule-pts">+40 BB<br>+25 TC / FH</div>
   </div>
 
   <h2>During a Live Gameweek</h2>
