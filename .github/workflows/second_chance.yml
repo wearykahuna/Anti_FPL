@@ -10,6 +10,10 @@ name: 2nd Chance
 #           (Backend/tasks/score_second_chance.py). Self-gating: it exits in a
 #           few seconds when there is nothing to do, and in steady state makes
 #           no per-team FPL API calls.
+#   cups  : locks cup entries when due and confirms cup results for every
+#           final gameweek (Backend/tasks/run_cups.py), for all competitions.
+#           Runs last, so 2nd Chance scores are as fresh as they can be. A few
+#           small reads when there is nothing to do.
 
 # Triggered by cron-job.org (workflow_dispatch), NOT by a GitHub `schedule:` —
 # GitHub drops scheduled runs under load (see live.yml). cron-job.org job:
@@ -52,3 +56,12 @@ jobs:
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
         working-directory: Backend
         run: python run_task.py score_second_chance
+
+      - name: Cups (lock entries, confirm results)
+        # Runs even if a 2nd Chance step failed: the overall and mini cups don't need it.
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        working-directory: Backend
+        run: python run_task.py cups

@@ -49,11 +49,6 @@ FIRST_HALF_END    = 19
 SECOND_HALF_START = 20
 LAST_GW           = 38
 
-# Cup constants (used by cup.py, exposed here for convenience)
-CUP_ROUNDS       = 10
-CUP_START_GW     = LAST_GW - CUP_ROUNDS + 1     # 29
-CUP_MAX_ENTRANTS = 2 ** CUP_ROUNDS               # 1024
-
 
 # ── FPL raw score calculator (finished / provisional GWs) ────────────────────
 

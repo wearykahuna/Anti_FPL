@@ -363,7 +363,7 @@ def wipe_season(season: str = DEFAULT_SEASON,
     """Wipe scoring data for the season. Preserves mini-leagues by default."""
     log.warning("Wiping season data: %s", season)
     tables = [
-        "gw_scores", "cup_fixtures",
+        "gw_scores", "cups",          # deleting cups also deletes its entries and fixtures
         "player_gw_scores", "team_gw_selections",
         "teams", "players", "fixtures", "gameweeks",
     ]

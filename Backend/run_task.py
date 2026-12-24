@@ -22,6 +22,8 @@ Usage:
     python run_task.py enrol_second_chance [--dry-run]
     python run_task.py score_second_chance [--team ID] [--apply]   # --apply = rescore every GW
     python run_task.py snapshot
+    python run_task.py cups [--dry-run]                             # lock cup entries, confirm results
+    python run_task.py cups --dry-run --first-gw 6 --final-gw 16    # replay past GWs as a test
 
 Exit code propagates from the task itself (0 success, 1 failure).
 """
@@ -85,6 +87,12 @@ def _task_enrol_second_chance(args):
 def _task_score_second_chance(args):
     from tasks.score_second_chance import run
     return run(only_team=args.team, apply_all=args.apply)
+
+def _task_cups(args):
+    from tasks.run_cups import run
+    comps = [c.strip() for c in args.competitions.split(",")] if args.competitions else None
+    return run(dry_run=args.dry_run, first_gw=args.first_gw, final_gw=args.final_gw,
+               competitions=comps)
 
 def _task_snapshot(args):
     # snapshot.py::main() calls parse_args() internally; clear argv so it
@@ -164,6 +172,7 @@ TASKS = {
     "backfill_team_value": _task_backfill_team_value,
     "backfill_transfers": _task_backfill_transfers,
     "create_mini_league": _task_create_mini_league,
+    "cups":              _task_cups,
     "finalize_gw":       _task_finalize_gw,
     "recalc_gw":         _task_recalc_gw,
     "recalc_scores":     _task_recalc_scores,
@@ -200,7 +209,13 @@ def main() -> int:
     parser.add_argument("--recalc-fpl-raw", action="store_true", dest="recalc_fpl_raw",
                         help="recalc_gw: recompute fpl_raw from player_gw_scores")
     parser.add_argument("--dry-run", action="store_true", dest="dry_run",
-                        help="enrol_second_chance: report only, write nothing")
+                        help="enrol_second_chance / cups: report only, write nothing")
+    parser.add_argument("--first-gw", type=int, dest="first_gw",
+                        help="cups --dry-run: pretend cups can start from this GW (replay test)")
+    parser.add_argument("--final-gw", type=int, dest="final_gw",
+                        help="cups --dry-run: pretend this GW is the final (replay test)")
+    parser.add_argument("--competitions", type=str,
+                        help="cups: comma-separated subset of overall,mini,second_chance")
     parser.add_argument("--apply", action="store_true",
                         help="repair_bank: commit changes (default is a dry run)")
     parser.add_argument("--also-fpl-fields", action="store_true", dest="also_fpl_fields",
