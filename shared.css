@@ -53,6 +53,20 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:1
 .hdr-meta .gw-past-note { position: absolute; top: 100%; right: 0; width: auto; margin-top: 2px;
                           white-space: nowrap; background: #fff; }
 
+/* Social icons: small, grey, top right under the live badge / GW picker */
+.hdr-right { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.hdr-right .hdr-meta { margin-left: 0; }
+.hdr-social { display: flex; gap: 12px; line-height: 0; }
+.hdr-social a { color: #a3a3a3; transition: color .15s; }
+.hdr-social a:hover, .hdr-social a:focus-visible { color: #555; outline: none; }
+.hdr-social svg { width: 15px; height: 15px; fill: currentColor; display: block; }
+@media (max-width: 700px) {
+  .hdr-right { flex: 1 1 0; min-width: 0; gap: 4px; }
+  .hdr-right .hdr-meta { flex: 0 1 auto; }
+  .hdr-social { gap: 10px; }
+  .hdr-social svg { width: 13px; height: 13px; }
+}
+
 /* League selector pills — inside the sticky header */
 .league-bar { max-width: 1500px; margin: 0 auto; padding: 12px 16px 14px; }
 .league-pills { display: flex; gap: 10px; flex-wrap: wrap; }

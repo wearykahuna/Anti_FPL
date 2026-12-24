@@ -62,6 +62,19 @@ window.topTiers = function (teamCount) {
     { id: 'rules',   label: 'Rules',   href: 'rules.html',                 active: cfg.page === 'rules' },
   ];
 
+  // Social links: small grey icons, top right under the live badge / GW picker.
+  const SOCIAL = [
+    { label: 'antifpl on X', href: 'https://x.com/_antifpl',
+      d: 'M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.3l7.3-8.3L1 2h6.4l4.4 5.9L18.9 2Zm-1.1 18.1h1.7L6.3 3.8H4.5l13.3 16.3Z' },
+    { label: 'antifpl on Instagram', href: 'https://www.instagram.com/_antifpl',
+      d: 'M12 2.2c3.2 0 3.6 0 4.8.1 3.3.1 4.8 1.7 4.9 4.9.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 3.2-1.7 4.8-4.9 4.9-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-3.3-.1-4.8-1.7-4.9-4.9C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8C2.4 3.9 3.9 2.4 7.2 2.3 8.4 2.2 8.8 2.2 12 2.2Zm0 4.7a5.1 5.1 0 1 0 0 10.2 5.1 5.1 0 0 0 0-10.2Zm0 8.4a3.3 3.3 0 1 1 0-6.6 3.3 3.3 0 0 1 0 6.6Zm5.3-9.8a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Z' },
+    { label: 'antifpl on Reddit', href: 'https://www.reddit.com/user/_antifpl',
+      d: 'M22 12.1a2.2 2.2 0 0 0-3.7-1.6 10.8 10.8 0 0 0-5.8-1.8l1-4.6 3.2.7a1.6 1.6 0 1 0 .2-1l-3.6-.8a.5.5 0 0 0-.6.4l-1.1 5.3a10.8 10.8 0 0 0-5.9 1.8 2.2 2.2 0 1 0-2.4 3.6v.6c0 3.4 3.9 6.1 8.7 6.1s8.7-2.7 8.7-6.1v-.6a2.2 2.2 0 0 0 1.3-2ZM7.3 13.6a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0Zm8.6 4.1a5.5 5.5 0 0 1-3.9 1.2 5.5 5.5 0 0 1-3.9-1.2.4.4 0 0 1 .6-.6 4.7 4.7 0 0 0 3.3 1 4.7 4.7 0 0 0 3.3-1 .4.4 0 0 1 .6.6Zm-.3-2.6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z' },
+  ];
+  const socialHtml = '<div class="hdr-social">' + SOCIAL.map(s =>
+    `<a href="${s.href}" target="_blank" rel="me noopener" aria-label="${s.label}" title="${s.label}">` +
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${s.d}"/></svg></a>`).join('') + '</div>';
+
   const host = document.getElementById('site-header');
   if (!host) return;
   host.innerHTML =
@@ -70,9 +83,12 @@ window.topTiers = function (teamCount) {
       '<nav class="nav-tabs">' +
         tabs.map(t => `<a class="nav-tab${t.active ? ' active' : ''}" href="${t.href}">${t.label}</a>`).join('') +
       '</nav>' +
-      (cfg.ticker === false ? '' :
-        '<div class="hdr-meta"><div id="live-badge-wrap"></div><div id="last-updated"></div>' +
-        (cfg.picker === false ? '' : '<div id="gw-picker" class="gw-picker"></div>') + '</div>') +
+      '<div class="hdr-right">' +
+        (cfg.ticker === false ? '' :
+          '<div class="hdr-meta"><div id="live-badge-wrap"></div><div id="last-updated"></div>' +
+          (cfg.picker === false ? '' : '<div id="gw-picker" class="gw-picker"></div>') + '</div>') +
+        socialHtml +
+      '</div>' +
     '</div>';
 
   // League pills live INSIDE the sticky header so they stay put while scrolling.
