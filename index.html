@@ -91,6 +91,7 @@
        columns) — a long name needs to be able to wrap rather than overflow
        the cell, so these override the general td{white-space:nowrap}. */
     .team-name{font-weight:600;font-size:0.88rem;white-space:normal}
+    .manager-name{font-size:0.72rem;color:var(--muted);margin-top:2px;white-space:normal}
 
     /* Grid, not flex-wrap: flex-wrap let a row overhang to 5/6/7 pips
        depending on available width — grid with a fixed 4 columns always
@@ -257,7 +258,7 @@
 <div class="lb-layout"><div class="lb-main">
 <div class="gw-bar" id="gw-bar"></div>
 <div class="search-bar">
-  <input type="text" id="team-search" class="search-input" placeholder="Search team or player...">
+  <input type="text" id="team-search" class="search-input" placeholder="Search team, manager, or player...">
   <span class="search-note">Click anywhere on a team's row to expand and see their team.</span>
 </div>
 
@@ -295,7 +296,7 @@
   let sortKey = 'total';
   let sortDir = 1;
   let chipFilter = null;   // null = show all; else one of CHIP_PILL's keys
-  let searchQuery = '';    // lowercased; matched against team name + player names
+  let searchQuery = '';    // lowercased; matched against team name + manager name
 
   // Gameweek being VIEWED. null = follow the live/current GW. Must live out
   // here, not inside loadData(), because toggleExpand() re-runs loadData and
@@ -473,7 +474,7 @@
       const LOOKBACK_GWS = 8;
       const lookbackFrom = Math.max(1, currentGw - LOOKBACK_GWS);
       const [teams, scoresAll, prevAll, selectionsAll, prevSelAll, allPlayers, fixtures, chipsAll] = await Promise.all([
-        sbFetch('teams', `season=eq.${S}&eligible=eq.true&select=team_id,team_name&limit=1000`),
+        sbFetch('teams', `season=eq.${S}&eligible=eq.true&select=team_id,manager,team_name&limit=1000`),
         sbFetch('gw_scores', `season=eq.${S}&gw=eq.${currentGw}&select=*&limit=1000`),
         currentGw > 1
           ? sbFetch('gw_scores', `season=eq.${S}&gw=eq.${currentGw - 1}&select=team_id,cumulative_standing,anti_total&limit=1000`)
@@ -839,6 +840,7 @@
       displayRows = displayRows.filter(s => {
         const info = teamInfo[s.team_id] || {};
         if ((info.team_name || '').toLowerCase().includes(searchQuery)) return true;
+        if ((info.manager   || '').toLowerCase().includes(searchQuery)) return true;
         // Player names — this GW's squad (bench included), same scope as the
         // rest of the page. Doesn't search ownership history.
         const squad = selectionMap[s.team_id]?.squad || [];
@@ -917,6 +919,7 @@
                onclick="event.stopPropagation()">${info.team_name || s.team_id}</a>
             ${badgeHtml ? `<span style="font-size:0.7rem;margin-left:4px">${badgeHtml}</span>` : ''}
           </div>
+          <div class="manager-name">${info.manager || ''}</div>
           ${chipsHtml}
         </td>
         <td class="r tight">

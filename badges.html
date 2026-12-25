@@ -31,6 +31,7 @@
     td.r{text-align:center;font-family:var(--mono);font-size:0.95rem;font-weight:700}
     .team-name{font-weight:600;font-size:0.88rem}
     .team-name a{color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)}
+    .manager-name{font-size:0.72rem;color:var(--muted);margin-top:2px}
     .badge-list{display:flex;flex-wrap:wrap;gap:6px}
     .bdg{display:inline-flex;flex-direction:column;align-items:center;gap:1px;padding:4px 11px 3px;border:1px solid var(--border);
          border-radius:12px;font-family:var(--font);font-size:0.74rem;font-weight:600;color:var(--text);background:#fff;cursor:pointer;line-height:1.2}
@@ -182,8 +183,8 @@
       // everything independent goes out at once
       const pMeta  = sbFetchAll('gameweeks', `season=eq.${S}&select=gw,is_finished`);
       const pTeams = second
-        ? sbFetchAll('teams', `season=${S_IN}&select=team_id,team_name,season`)
-        : sbFetchAll('teams', `season=eq.${S}&eligible=eq.true&select=team_id,team_name`);
+        ? sbFetchAll('teams', `season=${S_IN}&select=team_id,team_name,manager,season`)
+        : sbFetchAll('teams', `season=eq.${S}&eligible=eq.true&select=team_id,team_name,manager`);
       const pRows  = second
         ? sbFetchAll('gw_scores', `season=${S_IN}&gw=gte.${START_GW}&select=team_id,gw,anti_gw_pts,late_pen_pts,season&order=gw.asc`)
         : sbFetchAll('gw_scores', `season=eq.${S}&select=team_id,gw,anti_gw_pts&order=gw.asc`);
@@ -234,7 +235,7 @@
       ROWS = Object.entries(badges).filter(([, l]) => l.length).map(([tid, list]) => {
         const t = info.get(+tid);
         list.sort((a, b) => a.gw - b.gw || (a.type === 'star' ? -1 : 1));
-        return { team_id: +tid, team: t.team_name || String(tid), badges: list,
+        return { team_id: +tid, team: t.team_name || String(tid), manager: t.manager || '', badges: list,
                  stars: list.filter(b => b.type === 'star').length,
                  dots:  list.filter(b => b.type === 'dot').length };
       });
@@ -399,6 +400,7 @@
       <tr>
         <td>
           <div class="team-name"><a href="team_history.html?team_id=${r.team_id}${LEAGUE === 'second' ? '&sc=1' : ''}">${esc(r.team)}</a></div>
+          <div class="manager-name">${esc(r.manager)}</div>
         </td>
         <td class="r">${r.stars || ''}</td>
         <td class="r">${r.dots || ''}</td>

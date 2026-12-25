@@ -23,6 +23,7 @@
 
     .team-header{max-width:var(--maxw);margin:0 auto 20px}
     .team-header h1{font-size:1.4rem}
+    .team-header .manager{color:var(--muted);font-size:0.9rem;margin-top:2px}
 
     .gw-bar{max-width:var(--maxw);margin:0 auto 20px;display:flex;gap:12px;flex-wrap:wrap}
     .gw-pill{background:var(--surface);border:1px solid var(--border);border-radius:8px;
@@ -87,6 +88,7 @@
 <div id="content" style="display:none">
   <div class="team-header">
     <h1 id="team-name"></h1>
+    <div class="manager" id="manager-name"></div>
   </div>
 
   <div class="gw-bar" id="gw-bar"></div>
@@ -260,14 +262,14 @@
         scTeamIds = entries.map(e => e.team_id);
         if (!entryByTeam[teamId]) { showError('This team is not in 2nd Chance.'); return; }
         const teamRows = keepRows(await sbFetch('teams',
-          `season=${SEASON_IN}&team_id=eq.${teamId}&select=team_id,season,team_name`));
+          `season=${SEASON_IN}&team_id=eq.${teamId}&select=team_id,season,team_name,manager`));
         if (!teamRows.length) { showError('Team not found.'); return; }
         team = teamRows[0];
         gwRows = withScTotals(keepRows(await sbFetch('gw_scores',
           `season=${SEASON_IN}&team_id=eq.${teamId}&gw=gte.${START_GW}&select=gw,season,team_id,anti_gw_pts,anti_total,active_chip,team_value,in_the_bank,total_pens_gw,transfers_gw,late_pen_pts&order=gw.asc`)));
       } else {
         const teamRows = await sbFetch('teams',
-          `season=eq.${encodeURIComponent(SEASON)}&team_id=eq.${teamId}&select=team_id,team_name&limit=1`);
+          `season=eq.${encodeURIComponent(SEASON)}&team_id=eq.${teamId}&select=team_id,team_name,manager&limit=1`);
         if (!teamRows.length) { showError('Team not found.'); return; }
         team = teamRows[0];
         gwRows = await sbFetch('gw_scores',
@@ -318,6 +320,7 @@
       });
 
       document.getElementById('team-name').textContent = team.team_name || teamId;
+      document.getElementById('manager-name').textContent = team.manager || '';
       document.getElementById('last-updated').textContent =
         `Updated ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 
