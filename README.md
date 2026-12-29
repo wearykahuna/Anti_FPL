@@ -231,7 +231,7 @@ Goal: serve from `https://antifpl.com` via Cloudflare Pages, then make this repo
 
 ## 10. Scoring (summary — canonical: `Backend/scoring.py`, `rules.html`)
 
-Lowest total wins. +9 per 0-minute player in the final XI (all 15 on Bench Boost); +25 if bank > £3.0m; +4 per transfer hit (adds); +15 if both captain and vice play 0 minutes; per required unused chip at GW19 and GW38: Bench Boost +40, Triple Captain +25, Free Hit +25 (Wildcard exempt). Live-GW nuances: chip penalties never apply mid-GW; inactive/C-VC only count once a fixture has finished; bank and hits apply immediately.
+Lowest total wins. +9 per 0-minute player in the final XI (all 15 on Bench Boost); +25 if bank > £3.0m; +4 per transfer hit (adds); +15 if both captain and vice play 0 minutes; per required unused chip at GW19 and GW38: Bench Boost +40, Triple Captain +25 (Wildcard and Free Hit exempt). Live-GW nuances: chip penalties never apply mid-GW; inactive/C-VC only count once a fixture has finished; bank and hits apply immediately.
 
 ---
 

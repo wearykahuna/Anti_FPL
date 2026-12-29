@@ -14,7 +14,6 @@ from scoring import (
     BANK_PEN,
     CVC_PEN,
     INACTIVE_PEN,
-    UNUSED_CHIP_PEN,
     CHIP_PEN,
     _valid_formation,
     calc_fpl_raw,
@@ -243,13 +242,13 @@ def test_split_chips_by_half_boundary():
     first, second = split_chips_by_half(chips)
     assert "wildcard" in first and "bboost" in second
 
-def test_unused_chip_penalty_wildcard_exempt():
-    pen, unused = unused_chip_penalty({"wildcard"})
-    assert pen == 40 + 25 + 25   # BB 40, TC 25, FH 25
-    assert unused == {"bboost", "3xc", "freehit"}
+def test_unused_chip_penalty_wildcard_and_free_hit_exempt():
+    pen, unused = unused_chip_penalty(set())
+    assert pen == 40 + 25   # BB 40, TC 25; WC and FH never charged
+    assert unused == {"bboost", "3xc"}
 
 def test_unused_chip_penalty_all_used():
-    pen, unused = unused_chip_penalty({"bboost", "3xc", "freehit"})
+    pen, unused = unused_chip_penalty({"bboost", "3xc"})
     assert pen == 0 and unused == set()
 
 
@@ -353,10 +352,10 @@ def test_chip_penalty_applied_at_gw19_only():
     r18 = score_gw(**base_score_kwargs(gw=18))
     r19 = score_gw(**base_score_kwargs(gw=19))
     assert r18["chip_pen_pts"] == 0
-    assert r19["chip_pen_pts"] == 90   # BB 40 + TC 25 + FH 25
+    assert r19["chip_pen_pts"] == 65   # BB 40 + TC 25
 
 def test_chip_penalty_at_gw38_second_half():
-    r = score_gw(**base_score_kwargs(gw=38, second_half_chips={"bboost", "freehit"}))
+    r = score_gw(**base_score_kwargs(gw=38, second_half_chips={"bboost"}))
     assert r["chip_pen_pts"] == CHIP_PEN["3xc"]   # only 3xc unused
     assert r["unused_chips"] == ["3xc"]
 
@@ -457,5 +456,5 @@ def test_running_total_chains_from_previous():
 
 
 def test_unused_bench_boost_costs_40():
-    pen, unused = unused_chip_penalty({"3xc", "freehit"})
+    pen, unused = unused_chip_penalty({"3xc"})
     assert (pen, unused) == (40, {"bboost"})

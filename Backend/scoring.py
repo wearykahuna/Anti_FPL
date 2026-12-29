@@ -11,8 +11,8 @@ RULES:
   - C/VC penalty             : +15 pts if BOTH captain AND vice-captain play 0 mins
   - Chip penalty             : per unused chip at GW19 (first-half) and GW38
                                (second-half): Bench Boost +40, Triple Captain
-                               +25, Free Hit +25. See CHIP_PEN.
-                               Wildcard exempt.
+                               +25. See CHIP_PEN.
+                               Wildcard and Free Hit exempt.
                                (Each chip is issued twice — split by GW≤19 / GW≥20.)
   - Bench Boost              : Inactive penalty applies to all 15 players
   - Standings                : Lowest score wins
@@ -39,10 +39,7 @@ BANK_PEN         = 25
 BANK_THRESHOLD   = 30   # units of £0.1m → £3.0m
 HIT_COST         = 4    # +4 per extra transfer
 CVC_PEN          = 15
-UNUSED_CHIP_PEN  = 25   # Triple Captain / Free Hit; Bench Boost costs more (CHIP_PEN)
-CHIP_PEN         = {"bboost": 40, "3xc": UNUSED_CHIP_PEN, "freehit": UNUSED_CHIP_PEN}
-
-CHIPS_REQUIRED   = {"bboost", "3xc", "freehit"}   # WC is exempt
+CHIP_PEN         = {"bboost": 40, "3xc": 25}   # per unused chip; WC and FH are exempt
 
 # GW boundaries
 FIRST_HALF_END    = 19
@@ -181,7 +178,7 @@ def split_chips_by_half(chips: list[dict]) -> tuple[set[str], set[str]]:
 
 def unused_chip_penalty(chips_used_in_half: set[str]) -> tuple[int, set[str]]:
     """Returns (penalty_pts, set_of_unused_chip_names) for one half."""
-    unused = CHIPS_REQUIRED - chips_used_in_half
+    unused = CHIP_PEN.keys() - chips_used_in_half
     return sum(CHIP_PEN[c] for c in unused), unused
 
 

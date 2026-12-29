@@ -131,8 +131,8 @@ is rendered for humans on **rules.html**. Summary:
   opposite of normal FPL).
 - **Captain/Vice-Captain**: +15 pts if BOTH captain and vice-captain play 0
   minutes.
-- **Unused chip**: +25 pts per required chip (Bench Boost, Triple Captain,
-  Free Hit — Wildcard exempt) not used by the half-season deadline. Each
+- **Unused chip**: Bench Boost +40, Triple Captain +25 for each one not used
+  by the half-season deadline (Wildcard and Free Hit exempt). Each
   required chip is issued twice a season (once per half): deadlines are
   **GW19** (first half) and **GW38** (second half).
 
