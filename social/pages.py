@@ -170,6 +170,12 @@ def scaled(x: float, y: float, k: float, body: str, width: float = 0, cls: str =
             f'transform:scale({k})">{body}</div>')
 
 
+def pop(body: str, order: int, f: dict, x: float, y: float, move: str = "drop") -> str:
+    """Mark a part that lands on its own in the reel. Changes nothing in the images."""
+    return (f'<div class="a" data-in="{order}" data-move="{move}" style="left:0;top:0;width:1080px;'
+            f'height:{f["h"]}px;transform-origin:{x}px {y}px">{body}</div>')
+
+
 def player(p: dict, teams: int, unit: str, cx: int, spot: tuple, width: int,
            k: float, armband: bool) -> str:
     shirt_w, top, card_top = spot
@@ -178,7 +184,7 @@ def player(p: dict, teams: int, unit: str, cx: int, spot: tuple, width: int,
     name_h, size = (54, 34) if width > 250 else (50, 31)
     card = f"""<div class="card" style="width:{width}px">
       <div class="name fit t" style="height:{name_h}px;line-height:{name_h}px;font-size:{size}px">{escape(p['name'])}</div>
-      <div class="count t"><i>{p['rank']}</i><b>{p['count']}</b> {unit}</div>
+      <div class="count t"><i>{p['rank']}</i><b data-n="{p['count']}">{p['count']}</b> {unit}</div>
       <div class="pct">{pct}% of teams</div></div>"""
     return shirt(p["club"], cx, top, shirt_w, armband) + scaled(cx - width * k / 2, card_top, k, card, width)
 
@@ -188,13 +194,16 @@ def pitch_page(f: dict, group: dict, teams: int, unit: str, armband: bool) -> st
     top_n = 2 if len(players) == 5 else 1
     front, back = players[:top_n], players[top_n:]
     out = pitch(f)
-    for p, x in zip(front, f["front_x"][len(front)]):
-        out += player(p, teams, unit, x, f["front"], 264, f["k"], armband)
-    for p, x in zip(back, f["back_x"][len(back)]):
-        out += player(p, teams, unit, x, f["back"], f["narrow"] if len(back) == 3 else 264, f["k"], armband)
+    last = len(players) - 1   # the reel counts down, so last place lands first
+    for i, (p, x) in enumerate(zip(front, f["front_x"][len(front)])):
+        out += pop(player(p, teams, unit, x, f["front"], 264, f["k"], armband), last - i, f, x, f["front"][2])
+    for i, (p, x) in enumerate(zip(back, f["back_x"][len(back)]), top_n):
+        out += pop(player(p, teams, unit, x, f["back"], f["narrow"] if len(back) == 3 else 264,
+                          f["k"], armband), last - i, f, x, f["back"][2])
     if group["more_tied"]:
-        out += scaled(f["mid"] - 78 * f["k"], f["more"], f["k"],
-                      f'<div class="more">+{group["more_tied"]} more tied on {group["tied_on"]}</div>', 156)
+        out += pop(scaled(f["mid"] - 78 * f["k"], f["more"], f["k"],
+                      f'<div class="more">+{group["more_tied"]} more tied on {group["tied_on"]}</div>', 156),
+                   0, f, f["mid"], f["more"])
     return out
 
 
@@ -208,7 +217,8 @@ def row_page(f: dict, rows: list, height: float) -> str:
     for i, body in enumerate(rows):
         y = top + i * step
         out += (f'<div class="a rule" style="top:{y}px;left:{left}px;width:{right - left}px"></div>'
-                + scaled(left - 51 * k, y + (step - height * k) / 2, k, body, width))
+                + pop(scaled(left - 51 * k, y + (step - height * k) / 2, k, body, width),
+                      i, f, 540, y + step / 2, "slide"))
     if f["h"] == 1080:
         out += f'<div class="a rule" style="top:{bottom}px;left:{left}px;width:{right - left}px"></div>'
     return out
@@ -239,8 +249,8 @@ def chips(d: dict, f: dict) -> tuple[str, str, str]:
         rows.append(f"""<div class="a badge" style="top:31px;background:{colour}">{code}</div>
           <div class="a rn t" style="top:26px">{r['label']}</div>
           <div class="a rs t" style="top:79px">{r['used']} of {teams} used · {r['left']} left{cost}</div>
-          <div class="a bar" style="top:117px"><div style="width:{100 * r['used'] / teams:.1f}%;background:{colour}"></div></div>
-          <div class="a num t" style="top:28px">{r['played']}</div>
+          <div class="a bar" style="top:117px"><div data-w style="width:{100 * r['used'] / teams:.1f}%;background:{colour}"></div></div>
+          <div class="a num t" style="top:28px" data-n="{r['played']}">{r['played']}</div>
           <div class="a unit" style="top:101px">this GW</div>""")
     return "dark", title, row_page(f, rows, 156.5)
 
@@ -256,17 +266,20 @@ def transfers(d: dict, f: dict) -> tuple[str, str, str]:
     for i, (way, label, colour) in enumerate((("in", "▲ In", "#1f8a4c"), ("out", "▼ Out", RED))):
         group = d["transfers"][way]
         body = f'<div class="a way" style="left:0;top:26px;width:{width}px;background:{colour}">{label}</div>'
+        x0 = left + i * (width * k + gap)
+        out += scaled(x0, top, k, body, width)
         step = (height - 76 - 40) / 3
         for j, p in enumerate(group["players"]):
             mid = 76 + (j + .5) * step
             unit = "team" if p["count"] == 1 else "teams"
-            body += f"""{shirt(p['club'], 58, mid - 52, 110, outline_colour='#cfcfcf')}
+            row = f"""{shirt(p['club'], 58, mid - 52, 110, outline_colour='#cfcfcf')}
               <div class="a tn fit t" style="top:{mid - 46}px">{escape(p['name'])}</div>
-              <div class="a tc t" style="top:{mid - 2}px"><i>{p['rank']}</i>&ensp;<b>{p['count']}</b> {unit}</div>"""
+              <div class="a tc t" style="top:{mid - 2}px"><i>{p['rank']}</i>&ensp;<b data-n="{p['count']}">{p['count']}</b> {unit}</div>"""
+            out += pop(scaled(x0, top, k, row, width), max(0, 2 - j), f, x0 + width * k / 2, top + mid * k)
         if group["more_tied"]:
-            body += (f'<div class="a tied t" style="top:{height - 42}px">'
-                     f'+{group["more_tied"]} more tied on {group["tied_on"]}</div>')
-        out += scaled(left + i * (width * k + gap), top, k, body, width)
+            tied = (f'<div class="a tied t" style="top:{height - 42}px">'
+                    f'+{group["more_tied"]} more tied on {group["tied_on"]}</div>')
+            out += pop(scaled(x0, top, k, tied, width), 0, f, x0 + width * k / 2, top + height * k)
     if f["h"] == 1080:
         out += f'<div class="a rule" style="top:{bottom}px;left:{left}px;width:{right - left}px"></div>'
     return "dark", title, out
@@ -278,6 +291,12 @@ PAGES = {"captains": captains, "most-started": most_started, "transfers": transf
 def page_names(d: dict) -> list[str]:
     """The pages with a real story this week, in order. X allows four at most."""
     return [n for n in PAGES if n != "transfers" or d.get("transfers")]
+
+
+def document(theme: str, height: int, body: str) -> str:
+    return f"""<!DOCTYPE html><meta charset="utf-8"><style>
+      @font-face{{font-family:Inter;src:url({data_uri(FONT, 'font/woff2')});font-weight:100 900}}{CSS}</style>
+      <body class="{theme}" style="height:{height}px">{body}</body>"""
 
 
 def html(d: dict, name: str, fmt: str) -> str:
@@ -295,9 +314,7 @@ def html(d: dict, name: str, fmt: str) -> str:
     spot = {"instagram": "right:51px;top:982px", "x": "left:460px;top:62px",
             "instagram-story": "left:64px;top:160px"}[fmt]
     mock = f'<div class="a mock" style="{spot}">MOCK-UP</div>' if d.get("mock") else ""
-    return f"""<!DOCTYPE html><meta charset="utf-8"><style>
-      @font-face{{font-family:Inter;src:url({data_uri(FONT, 'font/woff2')});font-weight:100 900}}{CSS}</style>
-      <body class="{theme}" style="height:{f['h']}px">{head}{body}{foot}{mock}</body>"""
+    return document(theme, f["h"], head + body + foot + mock)
 
 
 def render(d: dict, out: Path, only: str | None = None) -> list[Path]:

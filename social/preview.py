@@ -1,13 +1,13 @@
 """
 preview.py — gameweek preview generator. Read-only; never posts anything.
 
-    python social/preview.py --gw 19 [--wait] [--mock] [--only images|captions]
+    python social/preview.py --gw 19 [--wait] [--mock] [--only images|captions|reels]
                                        [--page captains] [--redraw]
 
 Output goes in one folder per gameweek: social/out/gw19/preview/. A mock run
 uses last week's picks, stamps every page, and saves to preview-mock/ instead.
 To correct a number, edit data.json and run again with --redraw.
-Reels come next.
+Images and captions come first, so you can start posting while the reels film.
 """
 
 import argparse
@@ -18,6 +18,7 @@ import time
 import requests
 
 import captions
+import film
 import pages
 from preview_data import build, fetch
 from site_data import ROOT, CheckFailed, Site
@@ -70,7 +71,7 @@ def main() -> int:
     ap.add_argument("--wait", action="store_true", help="retry for up to an hour until picks land")
     ap.add_argument("--mock", action="store_true", help="use last week's picks, stamped MOCK-UP")
     ap.add_argument("--page", choices=list(pages.PAGES), help="draw just one page")
-    ap.add_argument("--only", choices=["images", "captions"], help="make just one kind of output")
+    ap.add_argument("--only", choices=["images", "captions", "reels"], help="make just one kind of output")
     ap.add_argument("--redraw", action="store_true", help="reuse the saved data.json as it is")
     args = ap.parse_args()
 
@@ -90,10 +91,13 @@ def main() -> int:
         out.mkdir(parents=True, exist_ok=True)
         saved.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     show(data)
-    if args.only != "images":
+    if args.only in (None, "captions"):
         (out / "captions.txt").write_text(captions.as_text(data), encoding="utf-8")
-    if args.only != "captions":
+    if args.only in (None, "images"):
         pages.render(data, out, args.page)
+    if args.only == "reels" or not (args.only or args.page):
+        print(f"\nReady to post from {out}. Filming the reels...", flush=True)
+        film.make(data, out / "reels")
     print(f"\nSaved to {out}")
     return 0
 
