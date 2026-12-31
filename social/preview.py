@@ -1,7 +1,7 @@
 """
 preview.py — gameweek preview generator. Read-only; never posts anything.
 
-    python social/preview.py --gw 19 [--wait] [--mock] [--only images|captions|reels]
+    python social/preview.py --gw 19 [--wait] [--mock] [--only images captions reels]
                                        [--page captains] [--redraw]
 
 Output goes in one folder per gameweek: social/out/gw19/preview/. A mock run
@@ -71,7 +71,8 @@ def main() -> int:
     ap.add_argument("--wait", action="store_true", help="retry for up to an hour until picks land")
     ap.add_argument("--mock", action="store_true", help="use last week's picks, stamped MOCK-UP")
     ap.add_argument("--page", choices=list(pages.PAGES), help="draw just one page")
-    ap.add_argument("--only", choices=["images", "captions", "reels"], help="make just one kind of output")
+    ap.add_argument("--only", nargs="+", choices=["images", "captions", "reels"],
+                    help="make just these")
     ap.add_argument("--redraw", action="store_true", help="reuse the saved data.json as it is")
     args = ap.parse_args()
 
@@ -91,11 +92,12 @@ def main() -> int:
         out.mkdir(parents=True, exist_ok=True)
         saved.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     show(data)
-    if args.only in (None, "captions"):
+    wanted = args.only or (["images", "captions"] if args.page else ["images", "captions", "reels"])
+    if "captions" in wanted:
         (out / "captions.txt").write_text(captions.as_text(data), encoding="utf-8")
-    if args.only in (None, "images"):
+    if "images" in wanted:
         pages.render(data, out, args.page)
-    if args.only == "reels" or not (args.only or args.page):
+    if "reels" in wanted:
         print(f"\nReady to post from {out}. Filming the reels...", flush=True)
         film.make(data, out / "reels")
     print(f"\nSaved to {out}")
