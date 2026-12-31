@@ -27,12 +27,15 @@ RETRY_SECONDS = 120
 MAX_WAIT_SECONDS = 60 * 60
 
 
-def load(gw: int, wait: bool) -> dict:
+def load(gw: int, wait: bool, mock_as: int | None = None) -> dict:
     site = Site()
-    give_up = time.monotonic() + MAX_WAIT_SECONDS
+    start = time.monotonic()
+    give_up = start + MAX_WAIT_SECONDS
     while True:
         try:
-            return build(fetch(site, gw), gw)
+            # Wait 10 minutes for every bank, then go without: the post matters more.
+            need_banks = wait and time.monotonic() - start < 600
+            return build(fetch(site, gw), gw, mock_as, need_banks)
         except (CheckFailed, requests.RequestException) as e:
             retry = getattr(e, "retry", True)   # network errors are worth retrying
             if not (wait and retry) or time.monotonic() + RETRY_SECONDS > give_up:
@@ -43,6 +46,15 @@ def load(gw: int, wait: bool) -> dict:
 
 def show(d: dict) -> None:
     print(f"GW{d['gw']}: {d['teams']} teams, all checks passed")
+    if d["banks_unknown"]:
+        print(f"WARNING: {d['banks_unknown']} teams' banks are unknown, so a +25 could be missing")
+    for r in d["bank_fines"]:
+        print(f"BANK PENALTY: {r['team']}, {r['bank'] / 10:.1f}m, +{r['penalty']}")
+    if d["chip_fines"]:
+        c = d["chip_fines"]
+        print(f"\nChip penalties: {c['teams']} teams, {c['points']} points")
+        for r in c["rows"]:
+            print(f"  +{r['penalty']}  {r['teams']:>2} teams  highest: {r['top_team']} ({r['top_place']})")
     for title, key in (("Captains", "captains"), ("Most started", "most_started")):
         print(f"\n{title}")
         for p in d[key]["players"]:
@@ -80,13 +92,10 @@ def main() -> int:
     saved = out / "data.json"
     try:
         data = (json.loads(saved.read_text(encoding="utf-8")) if args.redraw
-                else load(args.gw - 1 if args.mock else args.gw, args.wait))
+                else load(args.gw - 1, args.wait, args.gw) if args.mock else load(args.gw, args.wait))
     except (CheckFailed, requests.RequestException) as e:
         print(f"STOPPED: {e}", file=sys.stderr)
         return 1
-
-    if args.mock:
-        data |= {"gw": args.gw, "mock": True}
 
     if not args.redraw:
         out.mkdir(parents=True, exist_ok=True)
