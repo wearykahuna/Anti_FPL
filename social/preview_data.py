@@ -10,7 +10,8 @@ from datetime import datetime, timezone
 from site_data import ROOT, CheckFailed, Site
 
 sys.path.insert(0, str(ROOT / "Backend"))
-from scoring import CHIP_PEN, FIRST_HALF_END, LAST_GW, SECOND_HALF_START  # noqa: E402
+from scoring import (  # noqa: E402
+    BANK_PEN, BANK_THRESHOLD, CHIP_PEN, FIRST_HALF_END, LAST_GW, SECOND_HALF_START, unused_chip_penalty)
 
 CHIPS = {"wildcard": "Wildcard", "freehit": "Free Hit",
          "bboost": "Bench Boost", "3xc": "Triple Captain"}
@@ -31,6 +32,8 @@ def fetch(site: Site, gw: int) -> dict:
         "picks": site.rows("team_gw_selections", picks, "team_id", gw=f"eq.{gw}"),
         "recent_picks": site.rows("team_gw_selections", "gw," + picks, "team_id,gw",
                                   **{"and": f"(gw.gte.{gw - LOOKBACK_GWS},gw.lt.{gw})"}),
+        "money": site.rows("gw_scores", "team_id,gw,bank,cumulative_standing", "team_id,gw",
+                           **{"and": f"(gw.gte.{gw - 1},gw.lte.{gw})"}),
         # Earlier gameweeks only: gw_scores.active_chip is empty until games start.
         "past_chips": site.rows("gw_scores", "team_id,gw,active_chip", "team_id,gw",
                                 active_chip="neq.",
@@ -77,14 +80,49 @@ def podium(counts: Counter, players: dict, teams: int, most: int = MAX_ON_PITCH)
     return {"players": rows, "more_tied": more, "tied_on": cutoff if more else None}
 
 
+def bank_fines(money: list[dict], names: dict, gw: int) -> list[dict]:
+    """Teams over the limit at the deadline, richest first. Rare, so big news."""
+    over = [r for r in money if r["gw"] == gw and r["team_id"] in names
+            and (r["bank"] or 0) > BANK_THRESHOLD]
+    return [{"team": names[r["team_id"]], "bank": r["bank"], "penalty": BANK_PEN}
+            for r in sorted(over, key=lambda r: (-r["bank"], names[r["team_id"]].casefold()))]
+
+
+def chip_fines(used: set, standings: dict, names: dict) -> dict | None:
+    """Who pays for never playing a chip. Only settled in GW19 and GW38."""
+    groups: dict[int, dict] = {}
+    for team in names:
+        points, unused = unused_chip_penalty({c for t, c in used if t == team})
+        if points:
+            g = groups.setdefault(points, {"penalty": points, "chips": sorted(unused), "team_ids": []})
+            g["team_ids"].append(team)
+    if not groups:
+        return None
+    rows = []
+    for points in sorted(groups, reverse=True):
+        g = groups[points]
+        ids = g.pop("team_ids")
+        placed = [t for t in ids if standings.get(t)]
+        top = min(placed, key=lambda t: (standings[t], names[t].casefold()), default=None)
+        rows.append({**g, "teams": len(ids),
+                     "top_team": names[top] if top else None, "top_place": standings.get(top)})
+    paying = sum(r["teams"] for r in rows)
+    return {"teams": paying, "clear": len(names) - paying,
+            "points": sum(r["teams"] * r["penalty"] for r in rows), "rows": rows}
+
+
+def chips_used(picks: list[dict], past: list[dict], gw: int) -> set:
+    """(team, chip) for this half so far. A chip is only ever used once per half."""
+    first = 1 if gw <= FIRST_HALF_END else SECOND_HALF_START
+    return {(p["team_id"], (p["active_chip"] or "").lower()) for p in picks} | {
+        (r["team_id"], r["active_chip"].lower()) for r in past if first <= r["gw"] < gw}
+
+
 def chip_table(picks: list[dict], past: list[dict], gw: int, teams: int) -> dict:
     """Played this week, used and left, inside the current half only."""
     first = gw <= FIRST_HALF_END
-    half = (1, FIRST_HALF_END) if first else (SECOND_HALF_START, LAST_GW)
     now = {(p["team_id"], (p["active_chip"] or "").lower()) for p in picks}
-    # Sets of (team, chip): a chip is only ever used once per half.
-    used = now | {(r["team_id"], r["active_chip"].lower())
-                  for r in past if half[0] <= r["gw"] < gw}
+    used = chips_used(picks, past, gw)
     rows = []
     for key, label in CHIPS.items():
         n_used = sum(c == key for _, c in used)
@@ -93,7 +131,7 @@ def chip_table(picks: list[dict], past: list[dict], gw: int, teams: int) -> dict
                      "used": n_used, "left": teams - n_used,
                      "penalty": CHIP_PEN.get(key)})
     return {"played_total": sum(r["played"] for r in rows), "half": 1 if first else 2,
-            "deadline_gw": half[1], "rows": rows}
+            "deadline_gw": FIRST_HALF_END if first else LAST_GW, "rows": rows}
 
 
 def transfers(picks: list[dict], recent: list[dict], players: dict, teams: int) -> dict | None:
@@ -135,8 +173,12 @@ def movers(now: Counter, before: Counter, players: dict) -> dict:
     return {"rise": pick(1), "fall": pick(-1)}
 
 
-def build(raw: dict, gw: int) -> dict:
-    """Run every check, then return what the pages and captions use."""
+def build(raw: dict, gw: int, mock_as: int | None = None, need_banks: bool = False) -> dict:
+    """
+    Run every check, then return what the pages and captions use. `mock_as`
+    presents these picks as another gameweek. `need_banks` holds out for every
+    team's bank, which is written a moment after the picks.
+    """
     if raw["current_gw"] != gw:
         # Behind = the deadline may only just have passed. Ahead = a wrong --gw.
         behind = raw["current_gw"] is None or raw["current_gw"] < gw
@@ -165,6 +207,10 @@ def build(raw: dict, gw: int) -> dict:
         if chip and chip not in CHIPS:
             raise CheckFailed(f"{names[p['team_id']]} played an unknown chip: {chip}.")
 
+    banked = {r["team_id"] for r in raw["money"] if r["gw"] == gw and r["bank"] is not None}
+    if need_banks and names.keys() - banked:
+        raise CheckFailed(f"{len(names.keys() - banked)} teams have no GW{gw} bank yet.", retry=True)
+
     players = {p["player_id"]: p for p in raw["players"]}
     unknown = {pid for p in picks for pid in p["squad"]} - players.keys()
     if unknown:
@@ -177,14 +223,23 @@ def build(raw: dict, gw: int) -> dict:
     if prev and counts == before:
         raise CheckFailed(f"GW{gw} counts are identical to GW{gw - 1}: last week's data?")
 
+    shown = mock_as or gw
+    past = [r for r in raw["past_chips"] if r["team_id"] in names]
+    standings = {r["team_id"]: r["cumulative_standing"] for r in raw["money"] if r["gw"] == gw - 1}
     return {
-        "gw": gw,
+        "gw": shown,
+        "mock": bool(mock_as),
+        "bank_fines": bank_fines(raw["money"], names, gw),
+        "bank_limit": BANK_THRESHOLD,
+        "banks_unknown": len(names.keys() - banked),
+        "chip_fines": chip_fines(chips_used(picks, past, gw), standings, names)
+                      if shown in (FIRST_HALF_END, LAST_GW) else None,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "teams": n,
         "captains": podium(counts["captain"], players, n),
         "most_started": podium(counts["xi"], players, n),
         "transfers": transfers(picks, recent, players, n),
-        "chips": chip_table(picks, raw["past_chips"], gw, n),
+        "chips": chip_table(picks, past, gw, n),
         "movers": movers(counts["captain"], before["captain"], players) if prev
                   else {"rise": [], "fall": []},
     }

@@ -57,8 +57,15 @@ def cues(name: str, parts: int) -> list[float]:
     """When each part lands: evenly from beat 1 to beat 5, chips slightly later."""
     if name in ("intro", "outro"):
         return [0.0, 0.1, 0.25, 0.4][:parts]
-    last = 5.5 if name == "chips" else 5
+    last = 5.5 if parts == 4 else 5
     return [BEAT * (1 + i * (last - 1) / max(1, parts - 1)) for i in range(parts)]
+
+
+def part_count(d: dict, name: str) -> int:
+    return {"bank-fines": min(4, len(d.get("bank_fines") or [])),
+            "chip-fines": len((d.get("chip_fines") or {"rows": []})["rows"]) + bool((d.get("chip_fines") or {}).get("clear")),
+            "captains": len(d["captains"]["players"]), "most-started": len(d["most_started"]["players"]),
+            "transfers": 3, "chips": 4}[name]
 
 
 def card(d: dict, parts: list[tuple[int, str]], theme: str, colour: str) -> str:
@@ -130,7 +137,7 @@ def film_scene(job: tuple[str, str, int, Path]) -> None:
 def make(d: dict, out: Path) -> list[Path]:
     scenes_dir = out / "scenes"
     scenes_dir.mkdir(parents=True, exist_ok=True)
-    names = pages.page_names(d)
+    names = pages.best_four(d)
     scenes = {"intro": (intro(d), INTRO), **{n: (pages.html(d, n, FORMAT), PAGE) for n in names},
               **{f"outro-{k}": (outro(d, text), OUTRO) for k, text in ENDINGS.items()}}
     files, jobs = {}, []
@@ -146,9 +153,7 @@ def make(d: dict, out: Path) -> list[Path]:
     # One thread per scene, each with its own browser: the work happens in Chromium.
     with ThreadPoolExecutor(max(2, min(4, (os.cpu_count() or 2) // 2))) as pool:
         track = pool.submit(sound.write, out / "scenes" / "sound.wav", names,
-                            {n: cues(n, len(d["captains"]["players"]) if n == "captains" else
-                                     len(d["most_started"]["players"]) if n == "most-started" else
-                                     4 if n == "chips" else 3) for n in names},
+                            {n: cues(n, part_count(d, n)) for n in names},
                             BEAT, INTRO / FPS, PAGE / FPS, OUTRO / FPS)
         list(pool.map(film_scene, jobs))
         wav = track.result()

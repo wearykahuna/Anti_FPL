@@ -47,6 +47,7 @@ KITS = {
 }
 CHIP_STYLE = {"wildcard": ("WC", "#8b5cf6"), "freehit": ("FH", "#e08a00"),
               "bboost": ("BB", "#0fa3c4"), "3xc": ("TC", "#ff4b4b")}
+CHIP_NAMES = {"bboost": "Bench Boost", "3xc": "Triple Captain"}
 
 CSS = """
 *{box-sizing:border-box;margin:0}
@@ -91,6 +92,7 @@ h1.big{top:155px;font-size:86px;line-height:100px;letter-spacing:-2.7px}
 .bar div{height:100%;border-radius:7px}
 .num{right:52px;font-size:74px;line-height:80px;font-weight:850;letter-spacing:-3px;text-align:right}
 .unit{right:54px;font-size:20px;line-height:26px;font-weight:600;color:var(--sub);text-align:right}
+.hero{left:0;right:0;text-align:center;white-space:nowrap;font-weight:850;letter-spacing:-2px}
 .way{height:50px;border-radius:12px;color:#fff;font-size:27px;line-height:50px;font-weight:800;text-align:center}
 .tn{left:118px;right:0;padding-left:12px;font-size:37px;line-height:44px;font-weight:750;letter-spacing:-.5px;white-space:nowrap}
 .tc{left:130px;font-size:23px;line-height:44px;font-weight:650;white-space:nowrap}
@@ -116,7 +118,7 @@ FIT_AND_CHECK = """async ([top, bottom]) => {
     if ((e.matches('.fit') && b.width > room(e)) || b.left < 30 || b.right > 1050 || b.top < top || b.bottom > bottom)
       bad.push('clipped or outside the safe area: ' + e.textContent);
   }
-  const solid = [...document.querySelectorAll('.card,.more,.gw,.mock,h1,.sub,.rn,.rs,.num,.foot,.small,.strip,.way,.tn,.tc,.tied')];
+  const solid = [...document.querySelectorAll('.card,.more,.gw,.mock,h1,.sub,.rn,.rs,.num,.foot,.small,.strip,.way,.tn,.tc,.tied,.hero')];
   solid.forEach((e, i) => solid.slice(i + 1).forEach(f => {
     const text = x => x.matches('.card,.more,.gw,.mock') ? x.getBoundingClientRect() : box(x);
     const p = text(e), q = text(f);
@@ -224,6 +226,61 @@ def row_page(f: dict, rows: list, height: float) -> str:
     return out
 
 
+def ordinal(n: int) -> str:
+    return f"{n}{'th' if n % 100 in (11, 12, 13) else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def pounds(tenths: int) -> str:
+    return f"£{tenths / 10:.1f}m"
+
+
+def bank(d: dict, f: dict) -> tuple[str, str, str]:
+    fines = d["bank_fines"]
+    limit = pounds(d["bank_limit"])
+    why = f"For leaving over {limit} in the bank" if len(fines) == 1 else f"{len(fines)} teams left over {limit} in the bank"
+    title = (f'<h1 class="a big t"><em>+{fines[0]["penalty"]}</em> cash fine</h1>'
+             f'<div class="a sub t">{why}</div>')
+    if len(fines) == 1:   # the usual case: one team, front and centre
+        (top, bottom), k = f["rows"], f["k"]
+        left, right = 51 * k, 1080 - 51 * k - f["right"]
+        width = (right - left) / k
+        hero = f"""<div class="a hero fit t" style="top:0;font-size:76px;line-height:100px">{escape(fines[0]['team'])}</div>
+          <div class="a hero t" style="top:100px;font-size:210px;line-height:256px;letter-spacing:-10px;color:var(--accent)">{pounds(fines[0]['bank'])}</div>
+          <div class="a hero t" style="top:358px;font-size:34px;line-height:44px;font-weight:600;letter-spacing:0">in the bank. Fined before a ball is kicked.</div>"""
+        y = (top + bottom) / 2 - 201 * k
+        rule = f'<div class="a rule" style="top:{top}px;left:{left}px;width:{right - left}px"></div>'
+        return "dark", title, rule + pop(scaled(left, y, k, hero, width), 0, f, (left + right) / 2, y + 201 * k)
+    rows = [f"""<div class="a badge" style="top:31px;background:{RED}">+{r['penalty']}</div>
+          <div class="a rn fit t" style="left:156px;right:270px;padding-left:12px;top:34px">{escape(r['team'])}</div>
+          <div class="a rs t" style="top:90px">Fined before a ball is kicked</div>
+          <div class="a num t" style="top:24px;font-size:64px">{pounds(r['bank'])}</div>
+          <div class="a unit" style="top:102px">in the bank</div>""" for r in fines[:4]]
+    return "dark", title, row_page(f, rows, 156.5)
+
+
+def chip_fines(d: dict, f: dict) -> tuple[str, str, str]:
+    c = d["chip_fines"]
+    n = c["teams"]
+    title = (f'<h1 class="a big t"><em>{n}</em> team{"" if n == 1 else "s"} fined</h1>'
+             f'<div class="a sub t">{c["points"]:,} points for chips never played by GW{d["gw"]}</div>')
+    colours = {0: RED, 1: "#e08a00", 2: "#0fa3c4"}
+    rows = []
+    for i, r in enumerate(c["rows"]):
+        chips = [CHIP_NAMES[x] for x in r["chips"]]
+        label = "Neither BB nor TC" if len(chips) == 2 else f"No {chips[0]}"
+        top = f'Highest: {escape(r["top_team"])}, {ordinal(r["top_place"])}' if r["top_team"] else ""
+        rows.append((f'+{r["penalty"]}', colours[i], label, top, r["teams"]))
+    if c["clear"]:
+        rows.append(("0", "#1f8a4c", "All clear", "Played both in time", c["clear"]))
+    drawn = [f"""<div class="a badge" style="top:31px;background:{colour}">{badge}</div>
+          <div class="a rn t" style="top:34px">{label}</div>
+          <div class="a rs fit t" style="left:156px;right:190px;padding-left:12px;top:90px">{sub}</div>
+          <div class="a num t" style="top:24px" data-n="{num}">{num}</div>
+          <div class="a unit" style="top:102px">team{'' if num == 1 else 's'}</div>"""
+             for badge, colour, label, sub, num in rows]
+    return "light", title, row_page(f, drawn, 156.5)
+
+
 def captains(d: dict, f: dict) -> tuple[str, str, str]:
     return ("dark", '<h1 class="a t">Who got the <em>armband?</em></h1>'
             f'<div class="a sub t">Top captain picks across our {d["teams"]} teams</div>',
@@ -285,12 +342,24 @@ def transfers(d: dict, f: dict) -> tuple[str, str, str]:
     return "dark", title, out
 
 
-PAGES = {"captains": captains, "most-started": most_started, "transfers": transfers, "chips": chips}
+PAGES = {"bank-fines": bank, "chip-fines": chip_fines,
+         "captains": captains, "most-started": most_started, "transfers": transfers, "chips": chips}
 
 
 def page_names(d: dict) -> list[str]:
-    """The pages with a real story this week, in order. X allows four at most."""
-    return [n for n in PAGES if n != "transfers" or d.get("transfers")]
+    """The pages with a real story this week, in order."""
+    needs = {"bank-fines": "bank_fines", "chip-fines": "chip_fines", "transfers": "transfers"}
+    return [n for n in PAGES if n not in needs or d.get(needs[n])]
+
+
+def best_four(d: dict) -> list[str]:
+    """X allows four images, and four pages keeps a reel under half a minute."""
+    names = page_names(d)
+    drop = ["transfers", "chips", "most-started"] if d.get("chip_fines") else ["transfers", "most-started"]
+    for name in drop:
+        if len(names) > 4 and name in names:
+            names.remove(name)
+    return names
 
 
 def document(theme: str, height: int, body: str) -> str:
@@ -328,7 +397,7 @@ def render(d: dict, out: Path, only: str | None = None) -> list[Path]:
                 for old in (out / fmt).glob("[0-9]-*.png"):
                     old.unlink()
             tab = browser.new_page(viewport={"width": 1080, "height": f["h"]})
-            for i, name in enumerate(page_names(d), 1):
+            for i, name in enumerate(best_four(d) if fmt == "x" else page_names(d), 1):
                 if only and name != only:
                     continue
                 tab.set_content(html(d, name, fmt))

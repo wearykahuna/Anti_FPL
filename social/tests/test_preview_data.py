@@ -25,7 +25,8 @@ def raw(**over):
             "players": list(PLAYERS.values()),
             "picks": [pick(1), pick(2), pick(3, captain=3)],
             "recent_picks": [{**pick(t), "gw": 4} for t in (1, 2, 3)],
-            "past_chips": [], **over}
+            "past_chips": [], "money": [{"team_id": t, "gw": g, "bank": 10, "cumulative_standing": t}
+                                        for t in (1, 2, 3) for g in (4, 5)], **over}
 
 
 def test_good_data_passes_and_bench_is_not_started():
@@ -80,6 +81,29 @@ def test_chips_reset_at_gw20():
             {"team_id": 2, "gw": 20, "active_chip": "bboost"}]
     bb = {r["chip"]: r for r in chip_table([pick(3, chip="bboost")], past, 21, 3)["rows"]}["bboost"]
     assert (bb["played"], bb["used"], bb["left"]) == (1, 2, 1)
+
+
+def test_bank_fines_only_over_the_limit():
+    money = raw()["money"][:4] + [{"team_id": 3, "gw": 5, "bank": 31, "cumulative_standing": 3}]
+    money[1]["bank"] = 30
+    d = build(raw(money=money), 5)
+    assert [(r["team"], r["bank"], r["penalty"]) for r in d["bank_fines"]] == [("T3", 31, 25)]
+
+
+def test_missing_banks_wait_then_carry_on():
+    with pytest.raises(CheckFailed, match="bank") as e:
+        build(raw(money=[]), 5, need_banks=True)
+    assert e.value.retry
+    assert build(raw(money=[]), 5)["banks_unknown"] == 3
+
+
+def test_chip_fines_only_in_deadline_weeks():
+    past = [{"team_id": 1, "gw": 2, "active_chip": "bboost"}, {"team_id": 1, "gw": 3, "active_chip": "3xc"},
+            {"team_id": 2, "gw": 3, "active_chip": "3xc"}]
+    assert build(raw(past_chips=past), 5)["chip_fines"] is None
+    f = build(raw(past_chips=past), 5, mock_as=19)["chip_fines"]
+    assert (f["teams"], f["clear"], f["points"]) == (2, 1, 105)
+    assert [(r["penalty"], r["teams"], r["top_team"]) for r in f["rows"]] == [(65, 1, "T3"), (40, 1, "T2")]
 
 
 def test_movers_need_a_swing_of_four():

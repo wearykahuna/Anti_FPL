@@ -75,19 +75,29 @@ def transfers_line(d: dict) -> str:
     return f"In: {side('in')}. Out: {side('out')}"
 
 
+def bank_line(d: dict) -> str:
+    fines = d["bank_fines"]
+    limit = f"£{d['bank_limit'] / 10:.1f}m"
+    if len(fines) == 1:
+        return f"{fines[0]['team']} left £{fines[0]['bank'] / 10:.1f}m in the bank: +{fines[0]['penalty']}"
+    return f"{len(fines)} teams left over {limit} in the bank: +{fines[0]['penalty']} each"
+
+
+def chip_fines_line(d: dict) -> str:
+    c = d["chip_fines"]
+    return f"{plural(c['teams'], 'team')} fined {c['points']:,} points for chips never played"
+
+
 def lead(d: dict) -> tuple[str, str, str]:
     """(kind, emoji, hook) for the best story of the week."""
     gw, v = d["gw"], d["gw"] % 3
     top, count, level = leaders(d["captains"])
-    unused = [r for r in d["chips"]["rows"] if r["penalty"] and r["left"]]
     moved = swing(d)
-    if gw == d["chips"]["deadline_gw"] and unused:
-        r = max(unused, key=lambda r: r["penalty"] * r["left"])
-        who = plural(r["left"], "team")
-        return "deadline", "⏳", [
-            f"Chip deadline gone, and {who} never played a {r['label']}. That's +{r['penalty']}. Ouch.",
-            f"{who} left a {r['label']} in the drawer. Too late now, that's +{r['penalty']}.",
-            f"Time's up for chips. {who} never used a {r['label']}, and that costs +{r['penalty']}."][v]
+    if d.get("bank_fines"):
+        return "bank", "😈", bank_line(d) + [" before a ball is kicked.", ". Spend it, you lot.",
+                                             ". That's an expensive piggy bank."][v]
+    if d.get("chip_fines"):
+        return "deadline", "⏳", chip_fines_line(d) + [". Ouch.", ". Too late now.", ". Time's up."][v]
     if moved:
         p = moved[0]
         if len(moved) > 1:
@@ -119,6 +129,8 @@ def facts(d: dict, kind: str) -> list[str]:
     """Result lines, best first, leaving out whatever the hook already said."""
     cap = "🎯 " if kind not in ("tie", "small") else ""
     out = [cap + top_line(d["captains"], "Top captain", "captain", d["teams"])] if kind != "tie" else []
+    if d.get("chip_fines") and kind != "deadline":
+        out.append(chip_fines_line(d))
     if swing(d) and kind != "swing":
         out.append(swing_line(swing(d)))
     if d.get("transfers"):
@@ -170,7 +182,12 @@ def youtube(d: dict) -> tuple[str, str]:
 def stories(d: dict) -> list[tuple[str, str]]:
     """(line, sticker idea) per page, in page order."""
     options = " / ".join(p["name"] for p in d["captains"]["players"][:4])
-    out = [("🎯 " + top_line(d["captains"], "Top captain", "captain", d["teams"]),
+    out = []
+    if d.get("bank_fines"):
+        out.append((f"😈 {bank_line(d)}", "Poll: harsh or fair? Harsh / Fair"))
+    if d.get("chip_fines"):
+        out.append((f"⏳ {chip_fines_line(d)}", "Poll: did you use yours? Yes / Forgot"))
+    out += [("🎯 " + top_line(d["captains"], "Top captain", "captain", d["teams"]),
             f"Poll: who flops hardest? {options}"),
            ("🧱 " + top_line(d["most_started"], "Most started", "team", d["teams"]),
             "Emoji slider: how bad will this go?")]

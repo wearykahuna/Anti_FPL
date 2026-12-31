@@ -108,7 +108,7 @@ def soundtrack(names: list[str], cues: dict, beat: float, intro: float, page: fl
             top = cues[name][-1]
             people(start + .2, .36, page - .3, CHEER, 150, 440, 1.12,
                    [(0, 0), (.5, .35), (top, .75), (top + .5, 1), (page - 1.5, .75), (page - .3, 0)])
-        elif name == "chips":
+        elif name in ("chips", "chip-fines", "bank-fines"):   # booed
             for at in lands:
                 add(at, whistle(rng, .2), .1)
             people(lands[-1] + .25, .34, start + page - lands[-1] - .25, BOO, 95, 210, .94,
