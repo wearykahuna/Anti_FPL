@@ -151,6 +151,24 @@ def fetch_league_standings_page(league_id: int, page: int = 1) -> Optional[dict]
     )
 
 
+def fetch_league_new_entries(league_id: int) -> list[int]:
+    """
+    Teams that joined a classic league since its table was last updated. FPL
+    keeps them out of `standings` until the next gameweek is processed.
+    """
+    ids: list[int] = []
+    page = 1
+    while True:
+        data = _get(f"{FPL_BASE}/leagues-classic/{league_id}/standings/"
+                    f"?page_new_entries={page}")
+        new = (data or {}).get("new_entries") or {}
+        ids.extend(r["entry"] for r in new.get("results", []))
+        if not new.get("has_next"):
+            return ids
+        page += 1
+        time.sleep(0.3)
+
+
 def fetch_all_league_team_ids(league_id: int) -> list[int]:
     """Walk all pages of a classic league and return every team_id."""
     ids: list[int] = []

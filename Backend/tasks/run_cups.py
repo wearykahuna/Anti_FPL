@@ -220,7 +220,7 @@ class DbSource:
     def _rows(self, season: str, gw_from: int, gw_to: int) -> list[dict]:
         return self._memo(("rows", season, gw_from, gw_to), lambda: self._gw_rows(
             season, gw_from, gw_to,
-            "team_id,gw,anti_gw_pts,anti_total,captain_pts,vice_pts,total_pens_gw,is_live,is_provisional"))
+            "team_id,gw,anti_gw_pts,hit_pts,anti_total,captain_pts,vice_pts,total_pens_gw,is_live,is_provisional"))
 
     def scores(self, gw: int, teams: dict[int, str]) -> dict[int, C.Score]:
         """{team_id: Score} for the teams given ({team_id: scored_in}). Teams with no
@@ -253,7 +253,7 @@ class DbSource:
             ids = {t for t, i in pool.items() if i["scored_in"] == want}
             for r in self._rows(season, sc.START_GW, gw) if ids else []:
                 if r["team_id"] in ids:
-                    out[r["team_id"]] = out.get(r["team_id"], 0) + (r.get("anti_gw_pts") or 0)
+                    out[r["team_id"]] = out.get(r["team_id"], 0) + sc.points_in_2c(r)
         return out
 
     def team_names(self) -> dict[int, str]:

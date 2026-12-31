@@ -7,11 +7,13 @@ gw_scores / teams, so it cannot affect the main game or the live loop.
 
 Two sources, in this order:
 
-  1. AUTO  — every team in MAIN_LEAGUE_ID that is eligible in the main game
-             (teams.eligible = true) and not in excluded_teams.txt.
+  1. AUTO  — every team in MAIN_LEAGUE_ID that is not in excluded_teams.txt.
+             Main-game teams (teams.eligible = true) reuse their main rows. Late
+             joiners who never made the main game (no teams row) are enrolled
+             as '2c'. A team tombstoned eligible = false was purged: skipped.
              Only runs BEFORE the GW20 deadline: after it the auto list is
              frozen, so standings can't shift under people mid-competition.
-             Costs zero FPL API calls for the teams themselves.
+             Costs one FPL API call per late joiner, none for main teams.
 
   2. JOIN  — every team in JOIN_LEAGUE_ID (open-ended — there is no cutoff GW).
              A team created for GW20 (or earlier) is on-time; any later first
@@ -22,8 +24,8 @@ Two sources, in this order:
 
 `scored_in` records where the team's gw_scores live:
   'main' — an ordinary main-game team; its existing rows are reused as-is
-  '2c'   — not in the main game (newcomer, or purged and re-joined); it needs
-           its own scoring rows. NOT built yet — see the design note in the PR.
+  '2c'   — not in the main game (newcomer, late joiner, or purged and
+           re-joined); scored by tasks/score_second_chance.py.
 
 Usage:
     python run_task.py enrol_second_chance            # write
@@ -40,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import second_chance as sc
 from fpl_api import (fetch_all_league_team_ids, fetch_bootstrap,
-                     fetch_team_info)
+                     fetch_league_new_entries, fetch_team_info)
 from db import DEFAULT_SEASON, load_excluded_team_ids, select_all, upsert
 
 log = logging.getLogger(__name__)
@@ -84,9 +86,12 @@ def run(dry_run: bool = False) -> int:
 
     # ── 1. AUTO from the main league ─────────────────────────────────────────
     if auto_open:
-        main_ids = fetch_all_league_team_ids(sc.MAIN_LEAGUE_ID)
+        # New entries matter here: someone who joins after the GW19 table update
+        # only reaches the standings after GW20, when this list is frozen.
+        main_ids = list(dict.fromkeys(fetch_all_league_team_ids(sc.MAIN_LEAGUE_ID)
+                                      + fetch_league_new_entries(sc.MAIN_LEAGUE_ID)))
         log.info("Main league %d: %d teams", sc.MAIN_LEAGUE_ID, len(main_ids))
-        skipped_excl = skipped_inel = 0
+        skipped_excl = skipped_purged = n_late = 0
         for tid in main_ids:
             if tid in existing:
                 continue
@@ -94,14 +99,27 @@ def run(dry_run: bool = False) -> int:
                 skipped_excl += 1
                 continue
             t = main_teams.get(tid)
-            if not t or not t.get("eligible"):
-                skipped_inel += 1
+            if t and not t.get("eligible"):
+                skipped_purged += 1
+                continue
+            if not t:       # joined too late for the main game
+                info = fetch_team_info(tid)
+                time.sleep(0.3)
+                se = (info or {}).get("started_event")
+                if not sc.can_join(se):
+                    log.warning("  team %d: no usable /entry/ data — will retry next run", tid)
+                    continue
+                n_late += 1
+                rows.append({"season": SEASON, "team_id": tid, "source": "auto",
+                             "scored_in": "2c", "started_event": se,
+                             "late_gws": sc.late_gws(se),
+                             "late_pen_pts": sc.late_penalty(se)})
                 continue
             rows.append({"season": SEASON, "team_id": tid, "source": "auto",
                          "scored_in": "main", "started_event": 1,
                          "late_gws": 0, "late_pen_pts": 0})
-        log.info("AUTO: +%d new  (skipped: %d excluded, %d not eligible/unknown)",
-                 len(rows), skipped_excl, skipped_inel)
+        log.info("AUTO: +%d new, %d of them not in the main game  (skipped: %d excluded, %d purged)",
+                 len(rows), n_late, skipped_excl, skipped_purged)
     else:
         log.info("AUTO: frozen — skipping main-league enrolment.")
 

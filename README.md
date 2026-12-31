@@ -172,7 +172,7 @@ snapshots/<season>/         Weekly committed JSON (audit trail only — no page 
 ### Shared frontend logic worth knowing
 - **Top-slice tiers** (`window.topTiers` in `nav.js`): ≤30 teams → Top 3; 31–300 → Top 10%; >300 → Top 10 + Top 10%. One place to change it for every page and season.
 - Live boards refresh from Supabase every 2 minutes.
-- 2nd Chance totals are computed **client-side** as sum(`anti_gw_pts`, GW ≥ 20) — never read `anti_total` for 2C.
+- 2nd Chance totals are computed **client-side** as sum(`anti_gw_pts`, GW ≥ 20), less any GW20 transfer hits (`waiveHits`) — never read `anti_total` for 2C.
 
 ---
 

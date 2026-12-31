@@ -249,7 +249,9 @@ def run(only_team: int | None = None, apply_all: bool = False) -> int:
             raw = calc_fpl_raw(squad, cap, vice, chip, pts, mins, player_type,
                                finished_players=fin)
             hist_gw = {"event": gw, "points": raw,
-                       "event_transfers_cost": seed.get("event_transfers_cost", 0) or 0,
+                       # GW20 hits don't count in 2nd Chance (see second_chance.py)
+                       "event_transfers_cost": 0 if gw == sc.START_GW
+                                               else seed.get("event_transfers_cost", 0) or 0,
                        "event_transfers":      seed.get("event_transfers", 0) or 0,
                        "bank":                 seed.get("bank"),
                        "rank":                 seed.get("rank"),

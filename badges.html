@@ -133,6 +133,14 @@
   const SEASON     = '2026/27';
   const SEASON_2C  = SEASON + '-2C';
   const START_GW   = 20;
+  // GW20 transfer hits don't count in 2nd Chance (every other penalty does). Main
+  // teams' rows are shared with the main game, which does charge them, so take the
+  // hit off here. Mirrors points_in_2c() in Backend/second_chance.py.
+  const waiveHits = r => (r.gw !== START_GW || !r.hit_pts) ? r : {
+    ...r, hit_pts: 0, hits_waived: r.hit_pts,
+    anti_gw_pts:   typeof r.anti_gw_pts   === 'number' ? r.anti_gw_pts   - r.hit_pts : r.anti_gw_pts,
+    total_pens_gw: typeof r.total_pens_gw === 'number' ? r.total_pens_gw - r.hit_pts : r.total_pens_gw,
+  };
   const LEAGUE     = window.NAV.league;           // overall | second | mini
   // 2nd Chance badges carry a small "2nd" tag so they never read as main-game ones.
   const G = LEAGUE === 'second'
@@ -186,7 +194,7 @@
         ? sbFetchAll('teams', `season=${S_IN}&select=team_id,team_name,manager,season`)
         : sbFetchAll('teams', `season=eq.${S}&eligible=eq.true&select=team_id,team_name,manager`);
       const pRows  = second
-        ? sbFetchAll('gw_scores', `season=${S_IN}&gw=gte.${START_GW}&select=team_id,gw,anti_gw_pts,late_pen_pts,season&order=gw.asc`)
+        ? sbFetchAll('gw_scores', `season=${S_IN}&gw=gte.${START_GW}&select=team_id,gw,anti_gw_pts,hit_pts,late_pen_pts,season&order=gw.asc`)
         : sbFetchAll('gw_scores', `season=eq.${S}&select=team_id,gw,anti_gw_pts&order=gw.asc`);
       const pEntries = second ? sbFetchAll('second_chance_entries', `season=eq.${S}&select=team_id,scored_in`) : null;
       const pMini = LEAGUE === 'mini'
@@ -204,7 +212,7 @@
         const seasonOf = tid => entryBy.get(tid)?.scored_in === '2c' ? SEASON_2C : SEASON;
         const keep = r => entryBy.has(r.team_id) && r.season === seasonOf(r.team_id);
         teams = teams.filter(keep);
-        rows  = rows.filter(r => keep(r) && !(r.late_pen_pts > 0));   // a flat late-join charge is not a score
+        rows  = rows.filter(r => keep(r) && !(r.late_pen_pts > 0)).map(waiveHits);   // a flat late-join charge is not a score
         population = new Set(entryBy.keys());
       } else if (LEAGUE === 'mini') {
         const m = new Set(miniMembers.map(x => x.team_id));

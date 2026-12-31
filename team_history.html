@@ -189,12 +189,20 @@
   let entryByTeam = {};
   const seasonOf = tid => entryByTeam[tid]?.scored_in === '2c' ? SEASON_2C : SEASON;
   const keepRows = rows => rows.filter(r => r.season === seasonOf(r.team_id));
+  // GW20 transfer hits don't count in 2nd Chance (every other penalty does). Main
+  // teams' rows are shared with the main game, which does charge them, so take the
+  // hit off here. Mirrors points_in_2c() in Backend/second_chance.py.
+  const waiveHits = r => (r.gw !== START_GW || !r.hit_pts) ? r : {
+    ...r, hit_pts: 0, hits_waived: r.hit_pts,
+    anti_gw_pts:   typeof r.anti_gw_pts   === 'number' ? r.anti_gw_pts   - r.hit_pts : r.anti_gw_pts,
+    total_pens_gw: typeof r.total_pens_gw === 'number' ? r.total_pens_gw - r.hit_pts : r.total_pens_gw,
+  };
   const isLate   = r => { const e = entryByTeam[r.team_id]; return !!e && r.gw < e.started_event; };
   // anti_total on a row is the main-game total; 2nd Chance restarts at GW20, so
   // rebuild it as a per-team running sum of anti_gw_pts (late-join charges included).
   function withScTotals(rows) {
     const run = {};
-    return [...rows].sort((a, b) => a.gw - b.gw).map(r => {
+    return rows.map(waiveHits).sort((a, b) => a.gw - b.gw).map(r => {
       run[r.team_id] = (run[r.team_id] || 0) + (r.anti_gw_pts || 0);
       return { ...r, anti_total: run[r.team_id], _late: isLate(r) };
     });
@@ -266,7 +274,7 @@
         if (!teamRows.length) { showError('Team not found.'); return; }
         team = teamRows[0];
         gwRows = withScTotals(keepRows(await sbFetch('gw_scores',
-          `season=${SEASON_IN}&team_id=eq.${teamId}&gw=gte.${START_GW}&select=gw,season,team_id,anti_gw_pts,anti_total,active_chip,team_value,in_the_bank,total_pens_gw,transfers_gw,late_pen_pts&order=gw.asc`)));
+          `season=${SEASON_IN}&team_id=eq.${teamId}&gw=gte.${START_GW}&select=gw,season,team_id,anti_gw_pts,hit_pts,anti_total,active_chip,team_value,in_the_bank,total_pens_gw,transfers_gw,late_pen_pts&order=gw.asc`)));
       } else {
         const teamRows = await sbFetch('teams',
           `season=eq.${encodeURIComponent(SEASON)}&team_id=eq.${teamId}&select=team_id,team_name,manager&limit=1`);
@@ -282,7 +290,7 @@
       const maxGw = gwRows.length ? Math.max(...gwRows.map(r => r.gw)) : 0;
       const allTeamsRows = !maxGw ? []
         : SC ? withScTotals(keepRows(await sbFetchAll('gw_scores',
-            `season=${SEASON_IN}&gw=gte.${START_GW}&gw=lte.${maxGw}&team_id=in.(${scTeamIds.join(',')})&select=team_id,season,gw,anti_gw_pts`)))
+            `season=${SEASON_IN}&gw=gte.${START_GW}&gw=lte.${maxGw}&team_id=in.(${scTeamIds.join(',')})&select=team_id,season,gw,anti_gw_pts,hit_pts`)))
         : await sbFetchAll('gw_scores',
             `season=eq.${encodeURIComponent(SEASON)}&gw=lte.${maxGw}&select=team_id,gw,anti_total,anti_gw_pts&order=gw.asc`);
       const byGw = {};

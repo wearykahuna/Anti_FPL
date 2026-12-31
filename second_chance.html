@@ -355,6 +355,14 @@
   // A team's rows live under ONE season: its main-game season, or SEASON_2C.
   const seasonOf  = tid => entryByTeam[tid]?.scored_in === '2c' ? SEASON_2C : SEASON;
   const keepRows  = rows => rows.filter(r => r.season === seasonOf(r.team_id));
+  // GW20 transfer hits don't count in 2nd Chance (every other penalty does). Main
+  // teams' rows are shared with the main game, which does charge them, so take the
+  // hit off here. Mirrors points_in_2c() in Backend/second_chance.py.
+  const waiveHits = r => (r.gw !== START_GW || !r.hit_pts) ? r : {
+    ...r, hit_pts: 0, hits_waived: r.hit_pts,
+    anti_gw_pts:   typeof r.anti_gw_pts   === 'number' ? r.anti_gw_pts   - r.hit_pts : r.anti_gw_pts,
+    total_pens_gw: typeof r.total_pens_gw === 'number' ? r.total_pens_gw - r.hit_pts : r.total_pens_gw,
+  };
   const isLateRow = r => { const e = entryByTeam[r.team_id]; return !!e && r.gw < e.started_event; };
   const REFRESH_MS  = 60 * 1000;
 
@@ -472,7 +480,7 @@
     if (upToGw < START_GW) return [];
     if (cumCache.upToGw === upToGw) return cumCache.rows;
     const rows = keepRows(await sbFetchAll('gw_scores',
-      `season=${SEASON_IN}&gw=gte.${START_GW}&gw=lte.${upToGw}&team_id=in.(${teamIds.join(',')})&select=team_id,gw,season,anti_gw_pts`));
+      `season=${SEASON_IN}&gw=gte.${START_GW}&gw=lte.${upToGw}&team_id=in.(${teamIds.join(',')})&select=team_id,gw,season,anti_gw_pts,hit_pts`)).map(waiveHits);
     cumCache = { upToGw, rows };
     return rows;
   }
@@ -578,7 +586,7 @@
         sbFetch('gw_scores', `season=${SEASON_IN}&gw=gte.${START_GW}&team_id=in.(${ids})&active_chip=neq.&select=team_id,season,gw,active_chip&limit=5000`),
       ]);
       const teams      = keepRows(teamRows);
-      const scores     = keepRows(scoresRaw);
+      const scores     = keepRows(scoresRaw).map(waiveHits);
       const selections = keepRows(selectionsRaw);
       const prevSelections = keepRows(prevSelRaw);
       const chipsRows  = keepRows(chipsRaw);
@@ -1134,7 +1142,7 @@
         <td colspan="8">
           <div class="detail-inner">
             ${detailItem('Prev Total', prevTot ?? '—', false, false, 'Season total going into this gameweek')}
-            ${detailItem(penPrefix + 'Transfer Hits', s.hit_pts || 0, s.hit_pts > 0)}
+            ${detailItem(penPrefix + 'Transfer Hits', s.hit_pts || 0, s.hit_pts > 0, false, s.hits_waived ? 'GW20 transfer hits are not charged in 2nd Chance' : '')}
             ${detailItem('Bank', s.bank != null ? `£${(s.bank / 10).toFixed(1)}m` : '—', false, s.bank_pen)}
             ${detailItem(penPrefix + 'Bank Pen', s.bank_pen_pts || 0, s.bank_pen_pts > 0)}
             ${detailItem('Inactive Players', s.inactive_count ?? '—')}
