@@ -24,15 +24,47 @@ from db import (
     get_players_ref,
     get_selections,
     get_teams,
+    select_all,
     upsert,
 )
-from scoring import calc_fpl_raw, score_one_gw_for_team
+from scoring import (
+    FIRST_HALF_END,
+    LAST_GW,
+    SECOND_HALF_START,
+    calc_fpl_raw,
+    score_one_gw_for_team,
+)
 from tasks.recalc_scores import to_gw_scores_row, update_rankings_for_gw
 
 log = logging.getLogger(__name__)
 
 SEASON       = DEFAULT_SEASON
 _POS_TO_TYPE = {"GKP": 1, "DEF": 2, "MID": 3, "FWD": 4}
+
+
+def chips_played_this_half(gw: int) -> dict[int, list[dict]]:
+    """
+    {team_id: chips} from the picks locked at each deadline this half, in the
+    same shape as teams.chips_history. Empty unless `gw` settles chip fines.
+
+    teams.chips_history alone can't be trusted for the fine. refresh_picks
+    updates it once per deadline and never retries a team it missed: in Dec 2026
+    27 of 81 teams were out of date and 25 would have been fined at GW19 for
+    chips they had played. The locked picks matched FPL for every team.
+
+    One small read per gameweek, not one big one: select_all pages without an
+    ORDER BY, so a result over PAGE_SIZE rows could skip some.
+    """
+    if gw not in (FIRST_HALF_END, LAST_GW):
+        return {}
+    first = 1 if gw == FIRST_HALF_END else SECOND_HALF_START
+    played: dict[int, list[dict]] = {}
+    for g in range(first, gw + 1):
+        for s in select_all("team_gw_selections", {"season": SEASON, "gw": g},
+                            select="team_id,active_chip"):
+            if s.get("active_chip"):
+                played.setdefault(s["team_id"], []).append({"name": s["active_chip"], "event": g})
+    return played
 
 
 def run(gw_from: int, gw_to: int, recalc_fpl_raw: bool = False) -> int:
@@ -65,13 +97,17 @@ def run(gw_from: int, gw_to: int, recalc_fpl_raw: bool = False) -> int:
         prev_gw_rows = get_gw_scores(SEASON, gw=gw - 1) if gw > 1 else []
         prev_totals  = {r["team_id"]: r.get("anti_total", 0) for r in prev_gw_rows}
 
+        played_chips = chips_played_this_half(gw)
+
         scored_rows: list[dict] = []
         for tid in team_ids:
             sel = sel_by_team.get(tid)
             if not sel:
                 continue
 
-            chips_history = team_meta.get(tid, {}).get("chips_history") or []
+            # Both sources: history still covers gameweeks before a late joiner's
+            # first stored picks.
+            chips_history = (team_meta.get(tid, {}).get("chips_history") or []) + played_chips.get(tid, [])
             existing      = existing_by_team.get(tid, {})
 
             squad       = sel.get("squad") or []
