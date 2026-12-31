@@ -11,11 +11,13 @@ on:
       # Workflow edits get checked here too — a broken YAML edit that silently
       # kills the schedule is exactly the failure this repo has already had.
       - '.github/workflows/**'
+      - 'social/**'
   pull_request:
     paths:
       - 'Backend/**'
       - 'requirements*.txt'
       - '.github/workflows/**'
+      - 'social/**'
   workflow_dispatch:
 
 jobs:
@@ -51,3 +53,24 @@ jobs:
 
       - name: Run tests
         run: python -m pytest Backend/tests -q
+
+  # Separate job: the social tools have their own, heavier requirements.
+  social:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: social/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          pip install -r social/requirements.txt pytest==8.3.4
+          python -m playwright install --with-deps chromium
+
+      - name: Run tests
+        run: python -m pytest social/tests -q

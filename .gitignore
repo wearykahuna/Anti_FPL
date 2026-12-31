@@ -10,3 +10,8 @@ __pycache__/
 
 #readme
 readme.md
+
+# Generated social images, reels and data
+social/out/
+# Example posts used as the design reference (large videos)
+social/gw18 examples/

@@ -1,0 +1,114 @@
+name: Gameweek preview
+
+# Makes the preview images, post text and reels in the cloud, as downloads.
+# It never posts anything, and only reads the site's public data.
+#
+# Run it by hand with a gameweek, or let cron-job.org trigger it every 10 min
+# with the gameweek left blank (README §5). A blank run asks social/due.py
+# whether a deadline has just passed, and stops in seconds if not. Not a GitHub
+# `schedule:` because those get dropped under load (see live.yml).
+
+on:
+  workflow_dispatch:
+    inputs:
+      gw:
+        description: 'Gameweek (blank = only if a deadline has just passed)'
+        required: false
+        type: string
+      mock:
+        description: "Practice run on last week's picks, stamped MOCK-UP"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  actions: read
+
+# While one automatic run is waiting for picks, the next check queues behind it
+# and then finds the work already done.
+concurrency:
+  group: gw-preview-${{ inputs.gw || 'auto' }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      gw: ${{ steps.pick.outputs.gw }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Decide which gameweek
+        id: pick
+        env:
+          GW: ${{ inputs.gw }}
+          MOCK: ${{ inputs.mock }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$GW" ]; then
+            if [ "$MOCK" = "true" ]; then echo "::error::A mock run needs a gameweek"; exit 1; fi
+            pip install -q "$(grep '^requests==' social/requirements.txt)"
+            GW=$(python social/due.py)
+            if [ -n "$GW" ]; then
+              DONE=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=gw$GW-preview-reels" \
+                --jq '[.artifacts[] | select(.expired | not)] | length')
+              if [ "$DONE" != "0" ]; then echo "GW$GW is already done."; GW=""; fi
+            fi
+          elif ! [[ "$GW" =~ ^([1-9]|[12][0-9]|3[0-8])$ ]]; then
+            echo "::error::Gameweek must be a number from 1 to 38"; exit 1
+          fi
+          echo "Gameweek to make: ${GW:-none}"
+          echo "gw=$GW" >> "$GITHUB_OUTPUT"
+
+  make:
+    needs: check
+    if: needs.check.outputs.gw != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 80   # up to an hour waiting for picks, then a few minutes' work
+    env:
+      GW: ${{ needs.check.outputs.gw }}
+      MOCK: ${{ inputs.mock && '--mock' || '' }}
+      OUT: social/out/gw${{ needs.check.outputs.gw }}/${{ inputs.mock && 'preview-mock' || 'preview' }}
+      NAME: gw${{ needs.check.outputs.gw }}-preview${{ inputs.mock && '-mock' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: social/requirements.txt
+
+      - name: Install
+        run: |
+          pip install -r social/requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Wait for picks, then make images and captions
+        run: python social/preview.py --gw "$GW" --wait $MOCK --only images captions
+
+      # Uploaded before the reels start, so posting never waits for them.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}-posts
+          path: ${{ env.OUT }}
+          retention-days: 30
+
+      - name: Show the post text
+        run: |
+          { echo '```'; cat "$OUT/captions.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Film the reels
+        run: python social/preview.py --gw "$GW" $MOCK --redraw --only reels
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}-reels
+          path: ${{ env.OUT }}/reels/*.mp4
+          retention-days: 30

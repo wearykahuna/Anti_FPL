@@ -133,6 +133,8 @@ GitHub's own `schedule:` cron **silently drops runs under load** (measured Sept 
   - Schedule: every 5 min during match windows (e.g. Fri–Mon 11:00–22:00 UTC), every 30–60 min otherwise, to save Actions minutes. Job: [9145904](https://console.cron-job.org/jobs/9145904).
 - Lower-stakes jobs still use GitHub's own cron (a dropped run just costs freshness): see the table below.
 
+- [`gw_preview.yml`](.github/workflows/gw_preview.yml) is triggered by a **third cron-job.org job**, every 10 min from 10:00 to 21:59 UTC. Copy the 2nd Chance job and change the URL to `.../workflows/gw_preview.yml/dispatches`; same PAT, body `{"ref":"main"}`. It exits in seconds unless a deadline passed 30–90 min ago.
+
 ### Workflow inventory
 
 | Workflow | Trigger | What it does | Cost note |
@@ -141,8 +143,9 @@ GitHub's own `schedule:` cron **silently drops runs under load** (measured Sept 
 | [second_chance.yml](.github/workflows/second_chance.yml) | cron-job.org (dispatch), 5 min in match windows | Enrol + score 2nd Chance newcomers | Self-gating; independent of live loop; ~1 min setup per run |
 | [reference.yml](.github/workflows/reference.yml) | GH cron 03:17 & 13:17 UTC | `refresh_reference` — fixtures, players, GW deadlines | Dropped run non-fatal (scheduler self-heals current GW) |
 | [snapshot.yml](.github/workflows/snapshot.yml) | GH cron Mon 02:43 UTC | JSON archive to `snapshots/<season>/`, **commits to main** | Only workflow with write permission |
+| [gw_preview.yml](.github/workflows/gw_preview.yml) | cron-job.org (dispatch), 10 min; or manual with a gameweek | Preview images, captions and reels as downloads. **Never posts** | Free while the repo is public; if it goes private, narrow the hours |
 | [manual.yml](.github/workflows/manual.yml) | Manual dispatch | Task menu (backfills, recalc, create_mini_league, …) | `purge_teams` intentionally excluded — run locally |
-| [tests.yml](.github/workflows/tests.yml) | Push / PR touching Backend or workflows | YAML parse check + `pytest Backend/tests` | |
+| [tests.yml](.github/workflows/tests.yml) | Push / PR touching Backend, social or workflows | YAML parse check + `pytest Backend/tests` + `pytest social/tests` | |
 
 ---
 
@@ -212,6 +215,16 @@ Key league IDs: overall Anti FPL = **400754**; 2nd Chance join league = **253744
 | New season | Check `DEFAULT_SEASON` detection in `Backend/db.py`, update `Backend/second_chance.py` constants, league IDs, and the mini-league `invite_code`s |
 
 ---
+
+### Gameweek preview posts (`social/`)
+
+`python social/preview.py --gw 19 --wait` (or `/gw-preview 19` in Claude Code) waits for picks, checks the numbers, then writes images, `captions.txt` and reels to `social/out/gw19/preview/`. It is read-only and never posts.
+
+- **First time:** `pip install -r social/requirements.txt`, then `python -m playwright install chromium`.
+- **Practice run:** add `--mock` (last week's picks, stamped MOCK-UP).
+- **Fix a number:** edit `data.json` in the output folder and run again with `--redraw`.
+- **In the cloud:** Actions → *Gameweek preview* → download from the run's Artifacts.
+- **New clubs:** add their shirt colours to `KITS` in `social/pages.py`.
 
 ## 9. Migration to antifpl.com on Cloudflare
 

@@ -1,0 +1,5 @@
+requests==2.32.3
+playwright==1.66.1
+numpy==2.6.0
+scipy==1.18.1
+imageio-ffmpeg==0.8.2
